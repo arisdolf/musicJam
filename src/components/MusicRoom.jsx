@@ -12,7 +12,7 @@ import { useSongSearch } from '../hooks/useSongSearch'
 import { PlaylistListSkeleton, TrackSkeletonList, Spinner } from './Skeleton'
 import { Play, Search, Music2, Check, X, Plus, Trash2, GripVertical, ListMusic, ListPlus, ChevronDown, LogOut, UserPlus, Sparkles } from 'lucide-react'
 
-export default function MusicRoom({ roomCode, room, updateRoom, connection, members, onLeave, onPlayTrack, onQueueTrack, onPlayTracks, onQueueTracks, onPlayNext }) {
+export default function MusicRoom({ roomCode, room, updateRoom, connection, members, onLeave, onPlayTrack, onPlaySong, onQueueTrack, onPlayTracks, onQueueTracks, onPlayNext }) {
   const { user, openAuth, createPlaylist } = useAccount()
   const [playlistsOpen, setPlaylistsOpen] = useState(false)
   const [seed, setSeed] = useState(null)
@@ -151,7 +151,7 @@ export default function MusicRoom({ roomCode, room, updateRoom, connection, memb
           ? <TrackSkeletonList count={3} actions={2} className="search-skeleton" />
           : <>
             {search.tracks.length > 0 && <div className="room-search-list" role="list" aria-label="Songs">
-              {search.tracks.map((track) => <SongRow key={track.id} track={track} queued={queueIds.includes(track.id)} onPlayTrack={onPlayTrack} onPlayNext={onPlayNext} onQueueTrack={onQueueTrack} />)}
+              {search.tracks.map((track) => <SongRow key={track.id} track={track} queued={queueIds.includes(track.id)} onPlayTrack={onPlaySong || onPlayTrack} onPlayNext={onPlayNext} onQueueTrack={onQueueTrack} />)}
             </div>}
             {!search.tracks.length && !search.error && !search.loadingMore && !search.hasMore && <p className="empty" role="status">No songs found. Try another title or artist.</p>}
             {search.error && <p className="message" role="status">{search.error}</p>}

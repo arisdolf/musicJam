@@ -404,8 +404,8 @@ function phChart(signal) {
   })
 }
 
-export function getSimilarTracks(seed, signal) {
-  return cached(`similar6|${seed.id}`, async () => {
+export function getSimilarTracks(seed, signal, { limit = 35, ignoreHistory = false } = {}) {
+  return cached(`similar35|${seed.id}`, async () => {
     let text = `${seed.title} ${seed.artist}`
     try {
       const data = await yt('videos', { part: 'snippet', id: seed.id }, signal)
@@ -445,20 +445,20 @@ export function getSimilarTracks(seed, signal) {
       return true
     }
 
-    // Pass 1 wants very popular songs. Pass 2 relaxes only if we are short of 24.
+    // Pass 1 wants very popular songs. Pass 2 relaxes only if we are short of 35.
     for (const strictness of [2, 1]) {
-      if (out.length >= 24) break
-      // [source, max songs from it]; the vibe source appears twice so it fills the most slots.
-     const sources = [
-  { list: byViews(byArtist).filter((t) => sameArtist(t) && good(t, strictness)), cap: 2, taken: 0 },
-  { list: byViews(chart).filter((t) => good(t, strictness)), cap: 14, taken: 0 },
-  { list: byViews(byVibe).filter((t) => good(t, strictness)), cap: 6, taken: 0 },
-]
+      if (out.length >= 35) break
+      // [source, max songs from it]; chart + vibe fill the most slots.
+      const sources = [
+        { list: byViews(byArtist).filter((t) => sameArtist(t) && good(t, strictness)), cap: 4, taken: 0 },
+        { list: byViews(chart).filter((t) => good(t, strictness)), cap: 18, taken: 0 },
+        { list: byViews(byVibe).filter((t) => good(t, strictness)), cap: 13, taken: 0 },
+      ]
       let progress = true
-      while (out.length < 50 && progress) {
+      while (out.length < 70 && progress) {
         progress = false
         for (const source of sources) {
-          if (out.length >= 50 || source.taken >= source.cap) continue
+          if (out.length >= 70 || source.taken >= source.cap) continue
           while (source.list.length) {
             const track = source.list.shift()
             if (push(track)) { source.taken++; progress = true; break }
@@ -468,12 +468,13 @@ export function getSimilarTracks(seed, signal) {
     }
     return out
   }).then((tracks) => {
+    if (ignoreHistory) return tracks.slice(0, limit)
     const taste = getTaste()
     const heardIds = new Set(taste.playedIds)
     const heardKeys = new Set(taste.playedKeys)
     return tracks
       .filter((track) => !heardIds.has(track.id) && !heardKeys.has(`${titleKey(track.title)}|${norm(track.artist)}`))
-      .slice(0, 12)
+      .slice(0, limit)
   })
 }
 

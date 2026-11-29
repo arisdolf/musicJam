@@ -218,7 +218,7 @@ function Shell() {
   }, [roomCode, updateRoom, playLocalTracks, startVideo])
 
 
-// Plays this song on its own (the old queue/playlist is replaced), then adds up to 25 similar songs after it.
+// Plays this song on its own (the old queue/playlist is replaced), then adds up to 35 similar songs after it.
 const playWithSimilar = useCallback(async (track) => {
   if (!track?.id) return
   playTracks([track], 0)
@@ -226,15 +226,25 @@ const playWithSimilar = useCallback(async (track) => {
   try {
     const similar = await getSimilarTracks(track)
     if (request !== similarRequest.current) return // you already played something else
-    queueTracks(similar.slice(0, 25))
+    queueTracks(similar.slice(0, 35))
   } catch { /* the song is already playing; recommendations are a bonus */ }
 }, [playTracks, queueTracks])
+
+// When the last queued song finishes, silently fetch 25 more similar songs and queue them.
+// ignoreHistory: true so the taste filter never blocks the refill — we always get a full 25.
+const handleQueueEnd = useCallback(async (seed) => {
+  if (!seed?.id) return
+  try {
+    const similar = await getSimilarTracks(seed, undefined, { limit: 25, ignoreHistory: true })
+    if (similar.length) queueTracks(similar)
+  } catch { /* bonus feature — ignore failures */ }
+}, [queueTracks])
 
 const homePage = <Home user={user} currentTrack={currentTrack} isPlaying={isPlaying} onOpenJamRoom={() => navigate('create')} onQueueTrack={queueTrack} onPlayTracks={playTracks} />
 
 const renderContent = () => {
   if (roomCode && view === 'create') {
-    return <MusicRoom roomCode={roomCode} room={room} updateRoom={updateRoom} connection={connection} members={members} onLeave={leaveRoom} onPlayTrack={playTrack} onQueueTrack={queueTrack} onPlayTracks={playTracks} onQueueTracks={queueTracks} onPlayNext={playNextTrack} />
+    return <MusicRoom roomCode={roomCode} room={room} updateRoom={updateRoom} connection={connection} members={members} onLeave={leaveRoom} onPlayTrack={playTrack} onPlaySong={playWithSimilar} onQueueTrack={queueTrack} onPlayTracks={playTracks} onQueueTracks={queueTracks} onPlayNext={playNextTrack} />
   }
 
   switch (view) {
@@ -266,6 +276,8 @@ const renderContent = () => {
             onPlayTrack={playTrack}
             onQueueTrack={queueTrack}
             sync={sync}
+            onQueueEnd={handleQueueEnd}
+            onPlaySong={playWithSimilar}
             onPlayNext={playNextTrack} />
         </ErrorBoundary>
 

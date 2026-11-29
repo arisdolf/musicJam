@@ -84,7 +84,7 @@ function readResume() {
 
 // `sync` is { now() } while a room drives playback (null for local listening). It makes the player
 // follow the room's shared position, so someone joining mid-song lands at the same part.
-export default function PersistentPlayer({ playback, onPlaybackChange, onNavigate, onPlayTrack, onQueueTrack, onPlayNext, sync }) {
+export default function PersistentPlayer({ playback, onPlaybackChange, onNavigate, onPlayTrack, onQueueTrack, onPlayNext, onQueueEnd, onPlaySong, sync }) {
   const { registerPlayer } = usePlayback()
   const { user, openAuth } = useAccount()
   const [ytState, setYtState] = useState(-1)
@@ -127,7 +127,7 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
   const cardRef = useRef(null)
   const changePlayingRef = useRef(null)
   const [slideDir, setSlideDir] = useState(null) // which side the next page slides in from
-  const callbacksRef = useRef({ playback, onPlaybackChange, sync, mode })
+  const callbacksRef = useRef({ playback, onPlaybackChange, onQueueEnd, sync, mode })
 
   const playbackQueue = playback.queue
   const playbackCurrent = playback.current
@@ -570,7 +570,7 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
 
   const go = (id) => { onNavigate?.(id); collapse() }
 
-  useEffect(() => { callbacksRef.current = { playback, onPlaybackChange, sync, mode } }, [playback, onPlaybackChange, sync, mode])
+  useEffect(() => { callbacksRef.current = { playback, onPlaybackChange, onQueueEnd, sync, mode } }, [playback, onPlaybackChange, onQueueEnd, sync, mode])
 
   useEffect(() => {
     if (!fullOpen) return undefined
@@ -716,12 +716,19 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
                   return { ...state, current: next, playing: true }
                 }, queue.length < 2 ? { position: 0 } : undefined)
               } else {
+                // Check outside the updater whether this is the last track, so we can call
+                // onQueueEnd as a plain side-effect (not inside a state-setter).
+                const isLast = !endedId || queue[current]?.id === endedId
+                  ? current >= queue.length - 1
+                  : false
                 latest.onPlaybackChange((state) => {
                   if (endedId && state.queue[state.current]?.id !== endedId) return state
-                  return state.current < state.queue.length - 1
-                    ? { ...state, current: state.current + 1, playing: true }
-                    : { ...state, playing: false }
+                  if (state.current < state.queue.length - 1) {
+                    return { ...state, current: state.current + 1, playing: true }
+                  }
+                  return { ...state, playing: false }
                 }, current >= queue.length - 1 ? { position: 0 } : undefined)
+                if (isLast) latest.onQueueEnd?.(queue[current] || null)
               }
             }
           },
@@ -1060,7 +1067,7 @@ useEffect(() => {
         {view === 'search'
           ? <SongSearch
             queuedIds={playbackQueue.map((track) => track.id)}
-            onPlay={onPlayTrack}
+            onPlay={onPlaySong || onPlayTrack}
             onQueue={onQueueTrack}
             onPlayNext={onPlayNext}
             exiting={searchExiting}
