@@ -256,10 +256,6 @@ const renderContent = () => {
   }
 }
 
-  if (loadingAccount) {
-    return <div className="app-shell"><main className="app-content"><PageSkeleton view={view} roomCode={roomCode} settingsSection={settingsSection} /></main></div>
-  }
-
   return (
     <div className={`app-shell${playbackState.queue.length ? ' has-player' : ''}`}>
       <Sidenav view={view} onNavigate={navigate} />
@@ -286,7 +282,9 @@ const renderContent = () => {
           <ErrorBoundary label="This page" resetKey={`${view}:${roomCode || 'local'}`}>
             <div className="route-stage" key={`${view}:${roomCode || 'local'}`}>
               <Suspense fallback={<PageSkeleton view={view} roomCode={roomCode} settingsSection={settingsSection} />}>
-                {renderContent()}
+                {loadingAccount
+                  ? <PageSkeleton view={view} roomCode={roomCode} settingsSection={settingsSection} />
+                  : renderContent()}
               </Suspense>
             </div>
           </ErrorBoundary>

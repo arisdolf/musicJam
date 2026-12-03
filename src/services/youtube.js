@@ -1,5 +1,6 @@
 import { cleanTrackInfo } from '../utils/cleanTrack'
 import { getTaste } from '../utils/taste'
+import { takeArtistSlot } from '../utils/artistDiversity'
 import { findLyricsForTrack } from './lyrics'
 const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
 const REGION = 'PH'
@@ -401,6 +402,7 @@ export function getSimilarTracks(seed, signal, { limit = 35, ignoreHistory = fal
     const byViews = (list) => [...list].sort((a, b) => (b.views || 0) - (a.views || 0))
     const out = []
     const seen = new Set([seed.id, titleKey(seed.title)])
+    const artistCounts = new Map()
     const sameArtist = (track) => track.artist.toLowerCase() === seed.artist.toLowerCase()
     const good = (track, strictness) =>
   isPopular(track, strictness)
@@ -410,6 +412,7 @@ export function getSimilarTracks(seed, signal, { limit = 35, ignoreHistory = fal
   && (isOfficialSource(track) || (sameArtist(track) && !SPAM_CHANNEL.test(track.channel || '')))
     const push = (track) => {
       if (seen.has(track.id) || seen.has(titleKey(track.title))) return false
+      if (!takeArtistSlot(track, artistCounts)) return false
       seen.add(track.id); seen.add(titleKey(track.title)); out.push(track)
       return true
     }
