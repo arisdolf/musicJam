@@ -6,7 +6,7 @@ const MAX_HEARD = 2000
 const HALF_LIFE_DAYS = 14
 const MIN_TAG_SCORE = 1.5 // a vibe must show up a few times before it counts as taste
 
-// Tag ids match the genre tab ids in services/feeds.js.
+// Broad vibe tags used to summarize recent plays.
 const TAGS = [
   ['pinoy', /tagalog|opm|filipino|pinoy|\b(ikaw|ako|kita|sayo|pag-ibig|bakit|ngayon|walang|tayo|puso|mahal|buhay|pangako)\b/i],
   ['kpop', /k-?pop|[\uAC00-\uD7AF]/i],

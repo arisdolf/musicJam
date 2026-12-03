@@ -57,7 +57,7 @@
 }
 @media (max-width: 480px) { .home { padding-top: 32px; } }
 
-/* Home listening view: ranked chart beside album shelves. */
+/* Home listening view: room entry and trending music. */
 .page.home-page {
   width: min(100%, 1480px);
   padding: 32px clamp(18px, 3vw, 44px) 56px;

@@ -224,7 +224,7 @@ const playWithSimilar = useCallback(async (track) => {
   playTracks([track], 0)
   const request = ++similarRequest.current
   try {
-    const similar = await getSimilarTracks(track)
+    const similar = await getSimilarTracks(track, undefined, { ignoreHistory: true })
     if (request !== similarRequest.current) return // you already played something else
     queueTracks(similar.slice(0, 35))
   } catch { /* the song is already playing; recommendations are a bonus */ }
@@ -240,7 +240,7 @@ const handleQueueEnd = useCallback(async (seed) => {
   } catch { /* bonus feature — ignore failures */ }
 }, [queueTracks])
 
-const homePage = <Home user={user} currentTrack={currentTrack} isPlaying={isPlaying} onOpenJamRoom={() => navigate('create')} onQueueTrack={queueTrack} onPlayTracks={playTracks} />
+const homePage = <Home user={user} currentTrack={currentTrack} isPlaying={isPlaying} onOpenJamRoom={() => navigate('create')} onQueueTrack={queueTrack} onPlaySong={playWithSimilar} />
 
 const renderContent = () => {
   if (roomCode && view === 'create') {

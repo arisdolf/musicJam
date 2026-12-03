@@ -1,41 +1,46 @@
-# Jamroom
+# Melojam
 
-A small shared music player built with React + Vite, a Node.js API/WebSocket server, and PostgreSQL. Accounts and playlists are stored in PostgreSQL; room state is also persisted there and synchronized over WebSockets.
+Melojam helps you discover music, build a queue around a song’s vibe, and listen together with friends in real time.
 
-## Local development
+## Features
 
-1. Install Node.js 20 or newer and PostgreSQL (or create a free Neon PostgreSQL database).
-2. Copy `.env.example` to `.env`.
-3. Set `DATABASE_URL` to your PostgreSQL connection string and set `JWT_SECRET` to a long random value. Add a YouTube Data API v3 key to `VITE_YOUTUBE_API_KEY`.
-4. Run `npm install`.
-5. In one terminal run `npm start` (API and WebSocket server on port 3001).
-6. In another terminal run `npm run dev` (Vite on port 5173).
+- **Music discovery:** Search songs and artists, browse top hits in the Philippines, and get personalized “Just for you” picks from recent listening.
+- **Similar-song queues:** Start a queue from any song and keep the music close to its style and mood.
+- **Shared listening rooms:** Create a room or join with a shareable code. Playback and the queue stay synchronized for everyone in the room.
+- **Queue controls:** Add tracks, play them next, reorder songs, and keep listening after the current queue ends.
+- **Personal library:** Save liked songs and create playlists.
+- **Friends and invites:** Add friends, send room invites, and rejoin recent rooms.
+- **Synced lyrics:** View timestamped lyrics alongside playback when a match is available.
+- **Personal settings:** Choose light, dark, or system theme. Install Melojam as a web app on supported devices.
+- **API quota view:** Check YouTube discovery usage from Settings.
 
-The Vite development server proxies `/api`, `/health`, and `/ws` to port 3001. Database tables are created automatically at server startup.
+## Tech stack
 
-## Deployment
+- React 19 and Vite
+- Firebase Authentication and Realtime Database
+- YouTube Data API v3 for music discovery and playback
+- LRCLIB for timestamped lyrics
 
-Recommended split deployment:
+## Run locally
 
-- **Frontend:** deploy this repository to Vercel. Set `VITE_API_URL` to your Render service URL, `VITE_ROOM_SERVER_URL` to `wss://YOUR-RENDER-SERVICE.onrender.com/ws`, and `VITE_YOUTUBE_API_KEY` to your YouTube API key. Redeploy after setting variables.
-- **Backend:** deploy the repository to Render as a Web Service. The included `render.yaml` uses `npm install` and `npm start`. Set `DATABASE_URL` to a PostgreSQL connection string (Neon is a convenient hosted PostgreSQL option), and set `CLIENT_ORIGIN` to the exact Vercel site origin, e.g. `https://your-app.vercel.app`.
-- **Secrets:** Render needs `DATABASE_URL`, `JWT_SECRET`, and `CLIENT_ORIGIN`. Do not put these in Vite variables or commit them. Vite variables are public in the browser bundle.
+1. Install Node.js 22.12 or newer.
+2. Install packages with `npm install`.
+3. Copy `.env.example` to `.env.local` and add your Firebase web configuration.
+4. Run `npm run dev` and open the local URL Vite prints.
 
-The free Render service may sleep when idle, so the first request after inactivity can take longer. Check current free-tier limits for your hosting and database providers before relying on them for production.
+The Vite `/api` proxy currently points to a placeholder deployment URL in `vite.config.js`. Point it at your API deployment, or set `VITE_API_BASE` to an API base URL that serves `/api/youtube`. The deployed API needs `YOUTUBE_API_KEYS` configured server-side.
 
-## Database tables
+Useful commands:
 
-- `users`: account identity and bcrypt password hashes
-- `playlists`: playlists owned by a user
-- `playlist_tracks`: YouTube tracks belonging to a playlist
-- `rooms`: latest shared room queue and playback state
+```sh
+npm run dev
+npm run build
+npm run lint
+```
 
-Passwords are hashed with bcrypt. API requests for playlists require a signed bearer token. Room codes are intentionally shareable; anyone with a room code can join that room.
+## Project notes
 
-## Notes
-
-- YouTube search requires a Google Cloud API key with YouTube Data API v3 enabled. Restrict the key to your deployed website referrer and API usage.
-- Song search checks LRCLIB and shows videos only when matching timestamped lyrics are available. The room displays and follows those lyric lines using the YouTube player's current playback time; no LRCLIB API key is needed.
-- One app-level player stays mounted across in-app pages. Its queue is available from the player controls and is saved in browser storage; media notification controls are enabled where the browser supports the Media Session API.
-- Each listener has their own YouTube player. Mobile browsers may require a local tap before playback due to autoplay restrictions.
-- The API bearer token is stored in browser localStorage for this starter implementation; use HTTPS in production and avoid adding untrusted scripts. Existing browser-only accounts and playlists are not migrated automatically. They remain in the old browser's localStorage; export or recreate anything important before switching.
+- Firebase settings are read from `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID`.
+- A YouTube Data API v3 key is required for music discovery. Restrict deployed keys to the APIs and origins they need.
+- Each listener uses their own YouTube player. Mobile browsers may require a tap before playback.
+- Local playback and its queue are saved in browser storage. Room playback and queues are shared through Firebase Realtime Database.

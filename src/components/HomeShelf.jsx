@@ -5,24 +5,24 @@ import { Skeleton } from './Skeleton'
 import TrackMenu from './TrackMenu'
 import { filterKnownSongs } from '../utils/knownSongs'
 
-function AlbumCard({ track, tracks, index, currentTrack, isPlaying, queued, onQueueTrack, onPlayTracks }) {
+function AlbumCard({ track, currentTrack, isPlaying, queued, onQueueTrack, onPlaySong }) {
   const isCurrent = currentTrack?.id === track.id
   return <li className={`home-album-card${isCurrent ? ' is-current' : ''}`}>
-    <button className="home-album-cover" type="button" onClick={() => onPlayTracks(tracks, index)} aria-label={`Play ${track.title} by ${track.artist}`}>
+    <button className="home-album-cover" type="button" onClick={() => onPlaySong(track)} aria-label={`Play ${track.title} by ${track.artist}`}>
       {track.thumbnail
         ? <img src={track.thumbnail} alt="" loading="lazy" decoding="async" />
         : <span className="home-album-placeholder"><Music2 size={28} /></span>}
       <span className="home-album-play"><Play size={17} fill="currentColor" /></span>
       {isCurrent && isPlaying && <span className="home-album-live">Now playing</span>}
     </button>
-    <button className="home-album-copy" type="button" onClick={() => onPlayTracks(tracks, index)} title={`Play ${track.title}`}>
+    <button className="home-album-copy" type="button" onClick={() => onPlaySong(track)} title={`Play ${track.title}`}>
       <strong>{track.title}</strong><small>{track.artist}</small>
     </button>
     <div className="home-album-actions">
       <LikeButton track={track} />
       <TrackMenu
         track={track}
-        onPlay={() => onPlayTracks(tracks, index)}
+        onPlay={() => onPlaySong(track)}
         onQueue={(trigger) => onQueueTrack(track, trigger)}
         queued={queued}
       />
@@ -41,7 +41,7 @@ function AlbumSkeletons({ title, loading }) {
   return loading ? <div role="status" aria-label={`Loading ${title} songs`}>{cards}</div> : cards
 }
 
-export default function HomeShelf({ id, title, description, icon, load, currentTrack, isPlaying, queuedIds, onQueueTrack, onPlayTracks }) {
+export default function HomeShelf({ id, title, description, icon, load, currentTrack, isPlaying, queuedIds, onQueueTrack, onPlaySong }) {
   const [target, setTarget] = useState(null)
   const [nearViewport, setNearViewport] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -95,16 +95,14 @@ export default function HomeShelf({ id, title, description, icon, load, currentT
         : state.tracks.length === 0
           ? <p className="home-shelf-empty">No songs found in {title} right now.</p>
           : <ul className="home-album-rail" aria-label={`${title} songs`}>
-            {state.tracks.map((track, index) => <AlbumCard
+            {state.tracks.map((track) => <AlbumCard
               key={track.id}
               track={track}
-              tracks={state.tracks}
-              index={index}
               currentTrack={currentTrack}
               isPlaying={isPlaying}
               queued={queuedIds.has(track.id)}
               onQueueTrack={onQueueTrack}
-              onPlayTracks={onPlayTracks}
+              onPlaySong={onPlaySong}
             />)}
           </ul>}
   </section>

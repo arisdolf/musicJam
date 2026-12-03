@@ -375,35 +375,6 @@ function isOfficialSource(track) {
 const pick = (list, text) => list.find(([pattern]) => pattern.test(text))?.[1] || ''
 const titleKey = (title) => title.toLowerCase().replace(/[^a-z0-9]/g, '')
 
-// Top music in the Philippines right now. Costs 1 unit per page, so it is almost free.
-function phChart(signal) {
-  return cached('chart|PH', async () => {
-    try {
-      const tracks = []
-      let pageToken = ''
-      for (let page = 0; page < 2; page++) {
-        const data = await yt('videos', {
-          part: 'snippet,status,contentDetails,statistics',
-          chart: 'mostPopular', videoCategoryId: '10', regionCode: REGION, maxResults: '50',
-          ...(pageToken ? { pageToken } : {}),
-        }, signal)
-        for (const item of data.items || []) {
-          if (!isPlayable(item, REGION)) continue
-          const track = toTrack(item)
-          if (audioScore(item, track.duration) === null) continue
-          tracks.push(track)
-        }
-        pageToken = data.nextPageToken || ''
-        if (!pageToken) break
-      }
-      return tracks
-    } catch (error) {
-      if (error.name === 'AbortError') throw error
-      return [] // chart is a bonus; recommendations still work without it
-    }
-  })
-}
-
 export function getSimilarTracks(seed, signal, { limit = 35, ignoreHistory = false } = {}) {
   return cached(`similar35|${seed.id}`, async () => {
     let text = `${seed.title} ${seed.artist}`
@@ -419,15 +390,13 @@ export function getSimilarTracks(seed, signal, { limit = 35, ignoreHistory = fal
     const allowForeign = lang === 'K-pop' || lang === 'J-pop' || FOREIGN_SCRIPT.test(`${seed.title} ${seed.artist}`)
 
     
-    const vibeQuery = lang || mood
-      ? `${[lang, mood, genre].filter(Boolean).join(' ')} hits`
-      : `${genre || 'pop'} hits philippines`
+    const vibe = [lang, mood, genre].filter(Boolean)
+    const vibeQuery = vibe.length ? `${vibe.join(' ')} songs` : `${seed.title} ${seed.artist} songs like this`
 
-    const [byArtist, byVibe, chart] = await Promise.all([
-  searchMusic(`${seed.artist} songs`, { signal, limit: 50, order: 'relevance' }),
-  searchMusic(vibeQuery, { signal, limit: 50, order: 'relevance', extra: lang === 'OPM Tagalog' ? { relevanceLanguage: 'tl' } : {} }),
-  phChart(signal),
-])
+    const [byArtist, byVibe] = await Promise.all([
+      searchMusic(`${seed.artist} songs`, { signal, limit: 50, order: 'relevance' }),
+      searchMusic(vibeQuery, { signal, limit: 50, order: 'relevance', extra: lang === 'OPM Tagalog' ? { relevanceLanguage: 'tl' } : {} }),
+    ])
 
     const byViews = (list) => [...list].sort((a, b) => (b.views || 0) - (a.views || 0))
     const out = []
@@ -445,14 +414,13 @@ export function getSimilarTracks(seed, signal, { limit = 35, ignoreHistory = fal
       return true
     }
 
-    // Pass 1 wants very popular songs. Pass 2 relaxes only if we are short of 35.
+    // Keep the queue tied to the seed; the homepage chart is a separate feed.
     for (const strictness of [2, 1]) {
       if (out.length >= 35) break
-      // [source, max songs from it]; chart + vibe fill the most slots.
+      // [source, max songs from it]
       const sources = [
         { list: byViews(byArtist).filter((t) => sameArtist(t) && good(t, strictness)), cap: 4, taken: 0 },
-        { list: byViews(chart).filter((t) => good(t, strictness)), cap: 18, taken: 0 },
-        { list: byViews(byVibe).filter((t) => good(t, strictness)), cap: 13, taken: 0 },
+        { list: byViews(byVibe).filter((t) => good(t, strictness)), cap: 31, taken: 0 },
       ]
       let progress = true
       while (out.length < 70 && progress) {
@@ -463,6 +431,19 @@ export function getSimilarTracks(seed, signal, { limit = 35, ignoreHistory = fal
             const track = source.list.shift()
             if (push(track)) { source.taken++; progress = true; break }
           }
+        }
+      }
+    }
+
+    if (out.length < 25) {
+      let related = []
+      try {
+        related = await searchMusic(`${seed.title} ${seed.artist} similar songs`, { signal, limit: 50, order: 'relevance' })
+      } catch (error) { if (error.name === 'AbortError') throw error }
+      for (const strictness of [2, 1]) {
+        for (const track of byViews(related)) {
+          if (out.length >= 25) break
+          if (good(track, strictness)) push(track)
         }
       }
     }
