@@ -228,3 +228,69 @@
 
 /* Reduced motion: nothing travels or scales, fades still play. */
 @media (prefers-reduced-motion: reduce) { :root { --shift: 0px; --pop: 1; } }
+
+/* Liquid Glass appearance: violet light, pearl glass, and a deep teal player. */
+:root[data-theme="liquid-glass"] {
+  color-scheme: light;
+  --color-background: #aeb8ce;
+  --color-surface: rgb(245 247 255 / 52%);
+  --color-card: rgb(238 243 253 / 62%);
+  --color-raised: rgb(249 250 255 / 82%);
+  --color-field: rgb(249 251 255 / 86%);
+  --color-rail: rgb(230 235 250 / 72%);
+  --color-hover: rgb(255 255 255 / 78%);
+  --color-foreground: #1a2a43;
+  --color-muted-foreground: #43566e;
+  --color-border: rgb(255 255 255 / 68%);
+  --color-border-strong: rgb(60 77 117 / 28%);
+  --color-primary: #4653b3;
+  --color-primary-hover: #37469f;
+  --color-primary-strong: #2e3f8d;
+  --color-primary-soft: rgb(75 86 178 / 14%);
+  --color-accent: #397e83;
+  --color-success: #14644f;
+  --color-success-soft: rgb(27 126 100 / 13%);
+  --color-warning: #73530b;
+  --color-warning-soft: rgb(190 137 27 / 15%);
+  --color-destructive: #a63f48;
+  --color-destructive-hover: #8e303b;
+  --color-destructive-soft: rgb(166 64 72 / 10%);
+  --color-destructive-border: rgb(166 64 72 / 28%);
+  --color-destructive-foreground: #fff;
+  --color-scrim: rgb(22 30 43 / 52%);
+  --color-focus: #4553b2;
+  --color-edge-light: rgb(255 255 255 / 88%);
+  --color-stage: 1;
+  --brand-gradient: linear-gradient(135deg, #4653b3, #6552a9);
+  --shadow-accent: 0 8px 24px rgb(60 70 161 / 23%);
+  --shadow-floating: 0 16px 38px rgb(31 46 72 / 18%);
+  --color-banner-start: #164756;
+  --color-banner-end: #122637;
+  --color-banner-foreground: #fff;
+  --color-banner-muted: #d5eeee;
+  --color-banner-line: rgb(205 245 245 / 24%);
+  --color-record-base: #142c3b;
+  --color-record-ridge: #24475a;
+  --player-bg: rgb(13 39 52 / 94%);
+  --player-ink: #fffafc;
+  --player-muted: rgb(237 249 250 / 72%);
+  --player-accent: #73d5be;
+  --player-accent-soft: #b8f1df;
+  --player-press-ink: #124f46;
+  --player-foreground-on-accent: #12332f;
+  --player-track: rgb(231 249 251 / 28%);
+  --player-control-bg: rgb(220 242 245 / 15%);
+  --player-menu-bg: rgb(15 39 51 / 96%);
+  --player-overlay: rgb(8 21 34 / 76%);
+  --glass-soft: rgb(237 241 255 / 46%);
+  --glass-card: rgb(238 243 253 / 62%);
+  --glass-raised: rgb(249 250 255 / 82%);
+  --glass-rail: rgb(230 235 250 / 72%);
+  --glass-edge: rgb(255 255 255 / 86%);
+  --glass-blur: 22px;
+  --radius: 14px;
+  --card-radius: 18px;
+  --cover-radius: 14px;
+  --nav-h: 64px;
+  --bottom-space: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 20px);
+}

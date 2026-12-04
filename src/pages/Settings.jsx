@@ -1,8 +1,8 @@
 // src/pages/Settings.jsx
-  import { useState } from 'react'
+  import { useRef, useState } from 'react'
   import UsernameForm from '../components/UsernameForm'
   import { useAccount } from '../features/account/AccountContext'
- import { User, Lock, LogOut, Trash2, Check, Monitor, AtSign, Sun, Moon, Gauge, Users, Bell, ChevronRight } from 'lucide-react'
+ import { User, Lock, LogOut, Trash2, Check, Monitor, AtSign, Gauge, Users, Bell, ChevronRight } from 'lucide-react'
 import Quota from './Quota'
 import Friends from './Friends'
 import { useFriends } from '../features/friends/FriendsContext'
@@ -11,15 +11,25 @@ import { ensureNotificationPermission } from '../utils/notify'
 import { useTopbar } from '../components/TopBarContext'
 // ADJUST these to match the routes in your server's auth file.
 const THEMES = [
-  { id: 'light',  label: 'Light',  icon: Sun },
-  { id: 'dark',   label: 'Dark',   icon: Moon },
-  { id: 'system', label: 'System', icon: Monitor },
+  { id: 'light', label: 'Light', description: 'Bright, crisp surfaces.' },
+  { id: 'dark', label: 'Dark', description: 'A softer low-light palette.' },
+  { id: 'system', label: 'System', description: 'Follows your device setting.' },
+  { id: 'liquid-glass', label: 'Liquid Glass', description: 'Frosted layers and ambient color.' },
 ]
 export default function Settings({ roomCode, section, onSectionChange }) {
   const { pendingCount } = useFriends()
   const [theme, setTheme] = useState(getTheme)
+  const themeOptionRefs = useRef([])
   const [notifPerm, setNotifPerm] = useState(() => 'Notification' in window ? Notification.permission : 'unsupported')
   const chooseTheme = (mode) => { setTheme(mode); applyTheme(mode) }
+  const moveTheme = (event, index) => {
+    const offset = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 0
+    if (!offset) return
+    event.preventDefault()
+    const next = (index + offset + THEMES.length) % THEMES.length
+    chooseTheme(THEMES[next].id)
+    themeOptionRefs.current[next]?.focus()
+  }
   const { user, logOut, updateName, changePassword, deleteAccount } = useAccount()
   useTopbar(section === 'friends' ? 'Friends' : section === 'quota' ? 'API Quota' : '', section ? () => onSectionChange(null) : null)
   const [name, setName]           = useState(user?.name || '')
@@ -78,12 +88,19 @@ export default function Settings({ roomCode, section, onSectionChange }) {
 
       <section className="settings-card">
   <div className="settings-card-header"><Monitor size={18} /><h2>Appearance</h2></div>
-  <p className="settings-desc">Choose how Jamroom looks. System follows your device.</p>
-  <div className="theme-options" role="radiogroup" aria-label="Theme">
-    {THEMES.map(({ id, label, icon: Icon }) => (
-      <button key={id} type="button" role="radio" aria-checked={theme === id}
-        className={`theme-option${theme === id ? ' active' : ''}`} onClick={() => chooseTheme(id)}>
-        <Icon size={18} /><span>{label}</span>
+  <p className="settings-desc" id="appearance-description">Choose how Melojam looks. System follows your device.</p>
+  <div className="theme-options" role="radiogroup" aria-label="Appearance" aria-describedby="appearance-description">
+    {THEMES.map(({ id, label, description }, index) => (
+      <button key={id} ref={(element) => { themeOptionRefs.current[index] = element }} type="button" role="radio"
+        aria-label={label} aria-checked={theme === id} aria-describedby={`theme-${id}-description`} tabIndex={theme === id ? 0 : -1}
+        className={`theme-option${theme === id ? ' active' : ''}`} onClick={() => chooseTheme(id)}
+        onKeyDown={(event) => moveTheme(event, index)}>
+        <ThemePreview mode={id} />
+        <span className="theme-option-copy">
+          <span className="theme-option-name">{label}</span>
+          <span className="theme-option-description" id={`theme-${id}-description`}>{description}</span>
+        </span>
+        <span className="theme-option-check" aria-hidden="true"><Check size={14} /></span>
       </button>
     ))}
   </div>
@@ -172,4 +189,19 @@ export default function Settings({ roomCode, section, onSectionChange }) {
     
   )
   
+}
+
+function ThemePreview({ mode }) {
+  return <span className="theme-preview" data-preview={mode} aria-hidden="true">
+    <span className="theme-preview-ambient" />
+    <span className="theme-preview-rail"><i /><i /><i /></span>
+    <span className="theme-preview-content">
+      <span className="theme-preview-heading" />
+      <span className="theme-preview-feature">
+        <span className="theme-preview-art" />
+        <span className="theme-preview-copy"><i /><i /></span>
+      </span>
+      <span className="theme-preview-player"><i /><i /></span>
+    </span>
+  </span>
 }

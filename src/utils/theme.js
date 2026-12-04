@@ -1,13 +1,15 @@
 const KEY = 'jamroom:theme'
+const MODES = new Set(['light', 'dark', 'liquid-glass'])
 
 export const getTheme = () => {
-  try { const saved = localStorage.getItem(KEY); return saved === 'light' || saved === 'dark' ? saved : 'system' }
+  try { const saved = localStorage.getItem(KEY); return MODES.has(saved) ? saved : 'system' }
   catch { return 'system' }
 }
 
 export function applyTheme(mode) {
   const root = document.documentElement
-  if (mode === 'light' || mode === 'dark') root.dataset.theme = mode
+  const selected = mode === 'system' || MODES.has(mode) ? mode : 'system'
+  if (selected !== 'system') root.dataset.theme = selected
   else delete root.dataset.theme
-  try { mode === 'system' ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, mode) } catch { /* optional */ }
+  try { selected === 'system' ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, selected) } catch { /* optional */ }
 }

@@ -18,6 +18,7 @@ import QueueFly from './components/QueueFly'
 import { useAccount } from './features/account/AccountContext'
 import ErrorBoundary from './components/ErrorBoundary'
 import { recordPlay } from './utils/taste'
+import { installAppHistory, routeFromHistory, pushAppRoute, replaceAppRoute } from './utils/appHistory'
 function lazyRoute(importer) {
   return lazy(async () => {
     let lastError
@@ -50,29 +51,81 @@ function Shell() {
     
     startVideo,
   } = usePlayback()
-  const [view, setView] = useState(() => new URLSearchParams(window.location.search).get('room') ? 'create' : 'home')
-  const [roomCode, setRoomCode] = useState(() => new URLSearchParams(window.location.search).get('room')?.toUpperCase() || '')
-  const [settingsSection, setSettingsSection] = useState(null) // null | 'friends' | 'quota'
+  const initialRoute = useMemo(() => routeFromHistory(window.history.state, window.location.search), [])
+  const [view, setView] = useState(initialRoute.view)
+  const [roomCode, setRoomCode] = useState(initialRoute.roomCode)
+  const [settingsSection, setSettingsSection] = useState(initialRoute.settingsSection) // null | 'friends' | 'quota'
   const [queueFly, setQueueFly] = useState(null)
   const queueFlyCounter = useRef(0)
   const similarRequest = useRef(0) // invalidates an older "similar songs" fetch if you play something else
-  const openFriends = useCallback(() => { setSettingsSection('friends'); setView('settings') }, [])
   const { room, updateRoom, connection, members, serverNow } = useRoom(roomCode)
   const roomQueue = room.queue
   const roomCurrent = room.current
   const roomPlaying = room.playing
 
-  const setUrlRoom = useCallback((code) => {
-    const url = new URL(window.location.href)
-    if (code) url.searchParams.set('room', code); else url.searchParams.delete('room')
-    window.history.pushState({}, '', url)
-    setRoomCode(code)
+  const transferRoomQueue = useCallback(() => {
+    if (!roomQueue.length) return
+    const queue = [...roomQueue]
+    for (const track of localPlaybackState.queue) {
+      if (!queue.some((item) => item.id === track.id)) queue.push(track)
+    }
+    const currentTrackId = roomQueue[roomCurrent]?.id
+    updateLocalPlayback({
+      queue,
+      current: Math.max(0, queue.findIndex((item) => item.id === currentTrackId)),
+      playing: roomPlaying,
+    })
+  }, [updateLocalPlayback, localPlaybackState.queue, roomQueue, roomCurrent, roomPlaying])
+
+  const commitRoute = useCallback((route, url) => {
+    const savedRoute = pushAppRoute(window, route, url)
+    setView(savedRoute.view)
+    setRoomCode(savedRoute.roomCode)
+    setSettingsSection(savedRoute.settingsSection)
+    return savedRoute
   }, [])
 
- const joinRoom = useCallback((code) => {
-  setView('create')
-  setUrlRoom(code)
-}, [setUrlRoom])
+  const navigate = useCallback((id) => {
+    if (id === view && (id !== 'settings' || !settingsSection)) return
+    commitRoute({ view: id, roomCode, settingsSection: null })
+  }, [view, settingsSection, roomCode, commitRoute])
+
+  const changeSettingsSection = useCallback((section) => {
+    if (!section && settingsSection) {
+      const currentRoute = routeFromHistory(window.history.state, window.location.search)
+      if (currentRoute.returnTo?.view === 'settings') {
+        window.history.back()
+        return
+      }
+    }
+    commitRoute({ view: 'settings', roomCode, settingsSection: section })
+  }, [settingsSection, roomCode, commitRoute])
+
+  const openFriends = useCallback(() => {
+    commitRoute({ view: 'settings', roomCode, settingsSection: 'friends' })
+  }, [roomCode, commitRoute])
+
+  const joinRoom = useCallback((code) => {
+    const normalizedCode = String(code || '').trim().toUpperCase()
+    const url = new URL(window.location.href)
+    if (normalizedCode) url.searchParams.set('room', normalizedCode)
+    commitRoute({ view: 'create', roomCode: normalizedCode, settingsSection: null }, url.href)
+  }, [commitRoute])
+
+  const popRouteRef = useRef(null)
+  useEffect(() => {
+    popRouteRef.current = (route) => {
+      if (roomCode && route.roomCode !== roomCode) transferRoomQueue()
+      setView(route.view)
+      setRoomCode(route.roomCode)
+      setSettingsSection(route.settingsSection)
+    }
+  }, [roomCode, transferRoomQueue])
+
+  useEffect(() => {
+    const historyListener = installAppHistory(window, (route) => popRouteRef.current?.(route))
+    return historyListener.cleanup
+  }, [])
 
 
   // Clicking a system notification: join the invited room, or open Friends.
@@ -93,27 +146,20 @@ function Shell() {
 
 
   const leaveRoom = useCallback(() => {
-    if (!roomQueue.length) {
-      setUrlRoom('')
+    const currentRoute = routeFromHistory(window.history.state, window.location.search)
+    if (currentRoute.returnTo) {
+      window.history.back()
       return
     }
-    const queue = [...roomQueue]
-    for (const track of localPlaybackState.queue) {
-      if (!queue.some((item) => item.id === track.id)) queue.push(track)
-    }
-    const currentTrackId = roomQueue[roomCurrent]?.id
-    updateLocalPlayback({
-      queue,
-      current: Math.max(0, queue.findIndex((item) => item.id === currentTrackId)),
-      playing: roomPlaying,
-    })
-    setUrlRoom('')
-  }, [updateLocalPlayback, localPlaybackState.queue, roomQueue, roomCurrent, roomPlaying, setUrlRoom])
 
-  const navigate = useCallback((id) => {
-    if (id === 'settings') setSettingsSection(null)
-    if (id !== view) setView(id)
-  }, [view])
+    transferRoomQueue()
+    const url = new URL(window.location.href)
+    url.searchParams.delete('room')
+    const route = replaceAppRoute(window, { view: 'home', roomCode: '', settingsSection: null }, url.href)
+    setView(route.view)
+    setRoomCode(route.roomCode)
+    setSettingsSection(route.settingsSection)
+  }, [transferRoomQueue])
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
@@ -251,7 +297,7 @@ const renderContent = () => {
     case 'create': return <JoinRoom onJoin={joinRoom} />
     case 'playlists': return user ? <Playlists currentTrack={currentTrack} onBrowse={() => navigate('home')} onPlayTracks={playTracks} onQueueTrack={queueTrack} /> : homePage
     case 'recent': return <RecentRooms onJoin={joinRoom} />
-    case 'settings': return user ? <Settings roomCode={roomCode} section={settingsSection} onSectionChange={setSettingsSection} /> : homePage
+    case 'settings': return user ? <Settings roomCode={roomCode} section={settingsSection} onSectionChange={changeSettingsSection} /> : homePage
     default: return homePage
   }
 }
