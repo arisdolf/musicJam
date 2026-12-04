@@ -19,9 +19,37 @@
   <meta name="apple-mobile-web-app-title" content="Melojam" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
-  <!-- Browser bar color (matches light and dark themes) -->
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#e8e8ec" />
+  <script>
+    (() => {
+      const root = document.documentElement
+      const modeKey = 'jamroom:theme'
+      const skinKey = 'jamroom:skin'
+      const modes = ['light', 'dark', 'system']
+      const skins = ['default', 'liquid-glass']
+      let mode = 'system'
+      let skin = 'default'
+      try {
+        const storedMode = localStorage.getItem(modeKey)
+        const storedSkin = localStorage.getItem(skinKey)
+        if (skins.includes(storedSkin)) skin = storedSkin
+        if (storedMode === 'liquid-glass') {
+          if (!skins.includes(storedSkin)) skin = 'liquid-glass'
+          localStorage.setItem(modeKey, 'system')
+        } else if (modes.includes(storedMode)) mode = storedMode
+      } catch { /* storage is optional */ }
+      const dark = mode === 'dark' || (mode === 'system' && !!window.matchMedia?.('(prefers-color-scheme: dark)')?.matches)
+      const resolved = dark ? 'dark' : 'light'
+      root.dataset.theme = resolved
+      root.dataset.mode = mode
+      root.dataset.skin = skin
+      root.style.colorScheme = resolved
+      const themeColor = skin === 'liquid-glass'
+        ? dark ? '#202024' : '#e8e8ec'
+        : dark ? '#100d14' : '#f6f1ef'
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor)
+    })()
+  </script>
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />

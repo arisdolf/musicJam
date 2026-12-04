@@ -1,34 +1,64 @@
 // src/pages/Settings.jsx
-  import { useRef, useState } from 'react'
-  import UsernameForm from '../components/UsernameForm'
-  import { useAccount } from '../features/account/AccountContext'
- import { User, Lock, LogOut, Trash2, Check, Monitor, AtSign, Gauge, Users, Bell, ChevronRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import UsernameForm from '../components/UsernameForm'
+import { useAccount } from '../features/account/AccountContext'
+import { User, Lock, LogOut, Trash2, Check, Monitor, AtSign, Gauge, Users, Bell, ChevronRight } from 'lucide-react'
 import Quota from './Quota'
 import Friends from './Friends'
 import { useFriends } from '../features/friends/FriendsContext'
-import { getTheme, applyTheme } from '../utils/theme'
+import { getTheme, applyTheme, getSkin, applySkin } from '../utils/theme'
+import ConfirmModal from '../components/ConfirmModal'
 import { ensureNotificationPermission } from '../utils/notify'
 import { useTopbar } from '../components/TopBarContext'
 // ADJUST these to match the routes in your server's auth file.
-const THEMES = [
+const APPEARANCE_MODES = [
   { id: 'light', label: 'Light', description: 'Bright, crisp surfaces.' },
   { id: 'dark', label: 'Dark', description: 'A softer low-light palette.' },
   { id: 'system', label: 'System', description: 'Follows your device setting.' },
-  { id: 'liquid-glass', label: 'Liquid Glass', description: 'Frosted layers and ambient color.' },
+]
+const SKINS = [
+  { id: 'default', label: 'Default', description: 'The original Melojam look.' },
+  { id: 'liquid-glass', label: 'Liquid Glass', description: 'Frosted surfaces in neutral tones.' },
 ]
 export default function Settings({ roomCode, section, onSectionChange }) {
   const { pendingCount } = useFriends()
   const [theme, setTheme] = useState(getTheme)
+  const [skin, setSkin] = useState(getSkin)
   const themeOptionRefs = useRef([])
+  const skinOptionRefs = useRef([])
+  const [systemTheme, setSystemTheme] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light')
+  const [resetAppearanceOpen, setResetAppearanceOpen] = useState(false)
   const [notifPerm, setNotifPerm] = useState(() => 'Notification' in window ? Notification.permission : 'unsupported')
   const chooseTheme = (mode) => { setTheme(mode); applyTheme(mode) }
-  const moveTheme = (event, index) => {
+  const chooseSkin = (nextSkin) => { setSkin(nextSkin); applySkin(nextSkin) }
+  const moveRadio = (event, index, options, choose, refs) => {
     const offset = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 0
     if (!offset) return
     event.preventDefault()
-    const next = (index + offset + THEMES.length) % THEMES.length
-    chooseTheme(THEMES[next].id)
-    themeOptionRefs.current[next]?.focus()
+    const next = (index + offset + options.length) % options.length
+    choose(options[next].id)
+    refs.current[next]?.focus()
+  }
+  const moveTheme = (event, index) => moveRadio(event, index, APPEARANCE_MODES, chooseTheme, themeOptionRefs)
+  const moveSkin = (event, index) => moveRadio(event, index, SKINS, chooseSkin, skinOptionRefs)
+  useEffect(() => {
+    const query = window.matchMedia?.('(prefers-color-scheme: dark)')
+    if (!query) return undefined
+    const syncSystemTheme = () => setSystemTheme(query.matches ? 'dark' : 'light')
+    if (query.addEventListener) {
+      query.addEventListener('change', syncSystemTheme)
+      return () => query.removeEventListener('change', syncSystemTheme)
+    }
+    query.addListener?.(syncSystemTheme)
+    return () => query.removeListener?.(syncSystemTheme)
+  }, [])
+  const resolvedTheme = theme === 'system' ? systemTheme : theme
+  const resetAppearance = () => {
+    applySkin('default')
+    applyTheme('system')
+    setSkin('default')
+    setTheme('system')
+    setResetAppearanceOpen(false)
   }
   const { user, logOut, updateName, changePassword, deleteAccount } = useAccount()
   useTopbar(section === 'friends' ? 'Friends' : section === 'quota' ? 'API Quota' : '', section ? () => onSectionChange(null) : null)
@@ -86,25 +116,46 @@ export default function Settings({ roomCode, section, onSectionChange }) {
     <main className="settings-page">
       <h1>Settings</h1>
 
-      <section className="settings-card">
-  <div className="settings-card-header"><Monitor size={18} /><h2>Appearance</h2></div>
-  <p className="settings-desc" id="appearance-description">Choose how Melojam looks. System follows your device.</p>
-  <div className="theme-options" role="radiogroup" aria-label="Appearance" aria-describedby="appearance-description">
-    {THEMES.map(({ id, label, description }, index) => (
-      <button key={id} ref={(element) => { themeOptionRefs.current[index] = element }} type="button" role="radio"
-        aria-label={label} aria-checked={theme === id} aria-describedby={`theme-${id}-description`} tabIndex={theme === id ? 0 : -1}
-        className={`theme-option${theme === id ? ' active' : ''}`} onClick={() => chooseTheme(id)}
-        onKeyDown={(event) => moveTheme(event, index)}>
-        <ThemePreview mode={id} />
-        <span className="theme-option-copy">
-          <span className="theme-option-name">{label}</span>
-          <span className="theme-option-description" id={`theme-${id}-description`}>{description}</span>
-        </span>
-        <span className="theme-option-check" aria-hidden="true"><Check size={14} /></span>
-      </button>
-    ))}
-  </div>
-</section>
+      <section className="settings-card appearance-card">
+        <div className="settings-card-header"><Monitor size={18} /><h2>Appearance</h2></div>
+        <p className="settings-desc" id="appearance-description">Choose light, dark, or follow your device.</p>
+        <div className="theme-options" role="radiogroup" aria-label="Appearance" aria-describedby="appearance-description">
+          {APPEARANCE_MODES.map(({ id, label, description }, index) => (
+            <button key={id} ref={(element) => { themeOptionRefs.current[index] = element }} type="button" role="radio"
+              aria-label={label} aria-checked={theme === id} aria-describedby={`theme-${id}-description`} tabIndex={theme === id ? 0 : -1}
+              className={`theme-option${theme === id ? ' active' : ''}`} onClick={() => chooseTheme(id)}
+              onKeyDown={(event) => moveTheme(event, index)}>
+              <ThemePreview skin={skin} mode={id === 'system' ? systemTheme : id} />
+              <span className="theme-option-copy">
+                <span className="theme-option-name">{label}</span>
+                <span className="theme-option-description" id={`theme-${id}-description`}>{description}</span>
+              </span>
+              <span className="theme-option-check" aria-hidden="true"><Check size={14} /></span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="settings-card skin-card">
+        <div className="settings-card-header"><Monitor size={18} /><h2>Skin</h2></div>
+        <p className="settings-desc settings-skin-description" id="skin-description">Changes how the app looks and feels. Appearance sets light or dark.</p>
+        <div className="theme-options" role="radiogroup" aria-label="Skin" aria-describedby="skin-description">
+          {SKINS.map(({ id, label, description }, index) => (
+            <button key={id} ref={(element) => { skinOptionRefs.current[index] = element }} type="button" role="radio"
+              aria-label={label} aria-checked={skin === id} aria-describedby={`skin-${id}-description`} tabIndex={skin === id ? 0 : -1}
+              className={`theme-option${skin === id ? ' active' : ''}`} onClick={() => chooseSkin(id)}
+              onKeyDown={(event) => moveSkin(event, index)}>
+              <ThemePreview skin={id} mode={resolvedTheme} />
+              <span className="theme-option-copy">
+                <span className="theme-option-name">{label}</span>
+                <span className="theme-option-description" id={`skin-${id}-description`}>{description}</span>
+              </span>
+              <span className="theme-option-check" aria-hidden="true"><Check size={14} /></span>
+            </button>
+          ))}
+        </div>
+        <button className="btn settings-reset-appearance" type="button" onClick={() => setResetAppearanceOpen(true)}>Reset to default</button>
+      </section>
 
 <section className="settings-card">
   <div className="settings-card-header"><Users size={18} /><h2>Social &amp; usage</h2></div>
@@ -185,23 +236,68 @@ export default function Settings({ roomCode, section, onSectionChange }) {
           Delete my account
         </button>
       </section>
+      {resetAppearanceOpen && <ConfirmModal
+        title="Reset appearance?"
+        message="This resets the skin to Default and appearance to System."
+        confirmLabel="Reset"
+        danger={false}
+        icon={Monitor}
+        onCancel={() => setResetAppearanceOpen(false)}
+        onConfirm={resetAppearance}
+      />}
     </main>
     
   )
   
 }
 
-function ThemePreview({ mode }) {
-  return <span className="theme-preview" data-preview={mode} aria-hidden="true">
-    <span className="theme-preview-ambient" />
-    <span className="theme-preview-rail"><i /><i /><i /></span>
+function ThemePreview({ skin, mode }) {
+  const dark = mode === 'dark'
+  const glass = skin === 'liquid-glass'
+  const tokens = {
+    '--bg-gradient': glass
+      ? dark ? 'linear-gradient(135deg, #202024 0%, #2b2b31 52%, #1b1b20 100%)' : 'linear-gradient(135deg, #e8e8ec 0%, #f4f4f6 52%, #e2e2e7 100%)'
+      : dark ? '#100d14' : '#f6f1ef',
+    '--blob-1': glass ? dark ? '#55555e' : '#b7b7bf' : 'transparent',
+    '--blob-2': glass ? dark ? '#3d3d45' : '#d2d2d8' : 'transparent',
+    '--blob-3': glass ? dark ? '#676770' : '#a9a9b2' : 'transparent',
+    '--art-blur-opacity': glass ? dark ? '.18' : '.2' : '0',
+    '--glass-bg': glass
+      ? dark ? 'linear-gradient(135deg, rgb(255 255 255 / 18%), rgb(255 255 255 / 6%))' : 'linear-gradient(135deg, rgb(255 255 255 / 26%), rgb(255 255 255 / 10%))'
+      : dark ? '#151119' : '#fcf7f5',
+    '--glass-bg-strong': glass ? dark ? 'rgb(255 255 255 / 15%)' : 'rgb(255 255 255 / 34%)' : dark ? '#1d1822' : '#fffdfc',
+    '--glass-border': glass ? dark ? 'rgb(255 255 255 / 26%)' : 'rgb(255 255 255 / 58%)' : dark ? 'rgb(255 255 255 / 10%)' : '#e9d9dc',
+    '--glass-highlight': glass ? dark ? 'rgb(255 255 255 / 42%)' : 'rgb(255 255 255 / 78%)' : dark ? 'rgb(255 255 255 / 7%)' : 'transparent',
+    '--glass-shadow': glass ? dark ? '0 8px 32px rgb(0 0 0 / 38%)' : '0 8px 32px rgb(40 40 52 / 14%)' : dark ? '0 0 0 1px rgb(255 255 255 / 5%), 0 20px 48px rgb(0 0 0 / 44%)' : '0 16px 42px rgb(55 29 39 / 13%)',
+    '--text-primary': glass ? dark ? '#f7f7f8' : '#292930' : dark ? '#f7f1f4' : '#26191f',
+    '--text-secondary': glass ? dark ? 'rgb(247 247 248 / 78%)' : 'rgb(41 41 48 / 78%)' : dark ? '#c1b3bb' : '#6e5961',
+    '--text-muted': glass ? dark ? 'rgb(247 247 248 / 56%)' : 'rgb(41 41 48 / 58%)' : dark ? '#c1b3bb' : '#6e5961',
+    '--accent': glass ? dark ? '#ff8fbf' : '#873e55' : dark ? '#b72f49' : '#862840',
+    '--accent-contrast': glass ? dark ? '#27172f' : '#fff' : '#fff',
+    '--slider-track': glass ? dark ? 'rgb(255 255 255 / 20%)' : 'rgb(41 41 48 / 18%)' : dark ? 'rgb(255 255 255 / 20%)' : 'rgb(33 26 32 / 16%)',
+    '--slider-fill': glass ? dark ? '#fff' : '#33333b' : dark ? '#fff' : '#211a20',
+    '--overlay-dim': glass ? dark ? 'rgb(0 0 0 / 40%)' : 'rgb(22 22 28 / 28%)' : dark ? 'rgb(0 0 0 / 42%)' : 'rgb(22 22 28 / 24%)',
+    '--danger': dark ? '#ff9e9e' : '#a74436',
+    '--success': dark ? '#8ce4c0' : '#276a54',
+  }
+  const applyPreviewTokens = (elementStyle = {}) => ({
+    background: 'var(--glass-bg)',
+    borderColor: 'var(--glass-border)',
+    boxShadow: 'var(--glass-shadow), inset 0 1px 0 var(--glass-highlight)',
+    backdropFilter: glass ? 'blur(8px) saturate(150%)' : 'none',
+    ...elementStyle,
+  })
+
+  return <span className="theme-preview" data-preview-skin={skin} data-mode={mode} style={{ ...tokens, background: 'var(--bg-gradient)' }} aria-hidden="true">
+    <span className="theme-preview-ambient" style={{ background: 'var(--bg-gradient)' }} />
+    <span className="theme-preview-rail" style={applyPreviewTokens()}><i style={{ background: 'var(--accent)' }} /><i /><i /></span>
     <span className="theme-preview-content">
-      <span className="theme-preview-heading" />
+      <span className="theme-preview-heading" style={{ background: 'var(--text-primary)' }} />
       <span className="theme-preview-feature">
         <span className="theme-preview-art" />
-        <span className="theme-preview-copy"><i /><i /></span>
+        <span className="theme-preview-copy"><i style={{ background: 'var(--text-primary)' }} /><i style={{ background: 'var(--text-muted)' }} /></span>
       </span>
-      <span className="theme-preview-player"><i /><i /></span>
+      <span className="theme-preview-player" style={applyPreviewTokens()}><i style={{ background: 'var(--accent)' }} /><i style={{ background: 'var(--text-primary)' }} /></span>
     </span>
   </span>
 }

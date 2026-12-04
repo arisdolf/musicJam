@@ -5,6 +5,8 @@ const LRCLIB_API = 'https://lrclib.net/api'
 
 const recordCache = new Map() // lyricsId -> record
 const resultCache = new Map() // track key -> record | null
+const RESULT_STORAGE_KEY = 'jamroom:lyrics-cache'
+const MAX_SAVED_RESULTS = 100
 
 // ── Parsing ───────────────────────────────────────────────────────────────────
 // "[01:23.45] text" -> { time: 83.45, text }. Blank lines are kept (instrumental
@@ -42,7 +44,7 @@ async function lrclib(path, params, signal) {
 async function searchRecords(params, signal) {
   const data = await lrclib('/search', params, signal)
   const records = (Array.isArray(data) ? data : []).filter(
-    (record) => !record.instrumental && parseSyncedLyrics(record.syncedLyrics).length > 0,
+    (record) => record.instrumental || record.plainLyrics || parseSyncedLyrics(record.syncedLyrics).length > 0,
   )
   for (const record of records) if (record.id) recordCache.set(record.id, record)
   return records
@@ -155,10 +157,24 @@ async function lookup(track, signal) {
 // ── Public API ────────────────────────────────────────────────────────────────
 export async function findLyricsForTrack(track, signal) {
   if (!track?.title) return null
-  const key = track.id || `${track.title}|${track.artist}`
+  const key = track.id || `${track.title}|${track.artist}|${track.duration || ''}`
   if (resultCache.has(key)) return resultCache.get(key)
+  try {
+    const saved = JSON.parse(globalThis.localStorage?.getItem(RESULT_STORAGE_KEY) || '{}')
+    if (Object.hasOwn(saved, key)) {
+      resultCache.set(key, saved[key])
+      return saved[key]
+    }
+  } catch { /* local storage is optional */ }
   const record = await lookup(track, signal)
   resultCache.set(key, record) // only reached on success, so errors are retried
+  try {
+    const saved = JSON.parse(globalThis.localStorage?.getItem(RESULT_STORAGE_KEY) || '{}')
+    delete saved[key]
+    saved[key] = record
+    while (Object.keys(saved).length > MAX_SAVED_RESULTS) delete saved[Object.keys(saved)[0]]
+    globalThis.localStorage?.setItem(RESULT_STORAGE_KEY, JSON.stringify(saved))
+  } catch { /* local storage is optional */ }
   return record
 }
 
@@ -168,7 +184,7 @@ export async function getSyncedLyrics(track, signal) {
   if (track.lyricsId) {
     if (recordCache.has(track.lyricsId)) return recordCache.get(track.lyricsId)
     const record = await lrclib(`/get/${encodeURIComponent(track.lyricsId)}`, null, signal)
-    if (record && parseSyncedLyrics(record.syncedLyrics).length) {
+    if (record && (record.instrumental || record.plainLyrics || parseSyncedLyrics(record.syncedLyrics).length)) {
       recordCache.set(track.lyricsId, record)
       return record
     }

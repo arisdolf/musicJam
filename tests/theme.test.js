@@ -1,15 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyTheme, getTheme } from '../src/utils/theme.js'
+import { applySkin, applyTheme, getSkin, getTheme } from '../src/utils/theme.js'
 
-const KEY = 'jamroom:theme'
+const MODE_KEY = 'jamroom:theme'
+const SKIN_KEY = 'jamroom:skin'
 
-function themeEnvironment(saved) {
+function themeEnvironment(saved = {}) {
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
-  const values = new Map(saved ? [[KEY, saved]] : [])
-  const root = { dataset: {} }
-
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const values = new Map(Object.entries(saved))
+  const mediaListeners = new Set()
+  const classes = new Set()
+  const root = {
+    dataset: {},
+    classList: {
+      add: (value) => classes.add(value),
+      remove: (value) => classes.delete(value),
+    },
+    style: { setProperty() {} },
+  }
+  const media = {
+    matches: false,
+    addEventListener: (_, listener) => mediaListeners.add(listener),
+    removeEventListener: (_, listener) => mediaListeners.delete(listener),
+  }
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
@@ -20,46 +35,72 @@ function themeEnvironment(saved) {
   })
   Object.defineProperty(globalThis, 'document', {
     configurable: true,
-    value: { documentElement: root },
+    value: { documentElement: root, querySelector: () => null },
+  })
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { matchMedia: () => media },
   })
 
   return {
-    root,
-    values,
+    root, values, media, mediaListeners,
     restore() {
       if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage)
       else delete globalThis.localStorage
       if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument)
       else delete globalThis.document
+      if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
+      else delete globalThis.window
     },
   }
 }
 
-test('getTheme preserves saved modes and recognizes Liquid Glass', (t) => {
-  for (const mode of ['light', 'dark', 'liquid-glass']) {
-    const env = themeEnvironment(mode)
-    t.after(() => env.restore())
-    assert.equal(getTheme(), mode)
-    env.restore()
-  }
-
-  const invalid = themeEnvironment('unknown')
-  t.after(() => invalid.restore())
-  assert.equal(getTheme(), 'system')
-})
-
-test('applyTheme persists Light, Dark, and Liquid Glass, then clears System', (t) => {
-  const env = themeEnvironment('dark')
+test('appearance and skin persist independently', (t) => {
+  const env = themeEnvironment({ [MODE_KEY]: 'dark' })
   t.after(() => env.restore())
 
-  for (const mode of ['light', 'dark', 'liquid-glass']) {
-    applyTheme(mode)
-    assert.equal(env.root.dataset.theme, mode)
-    assert.equal(env.values.get(KEY), mode)
-    assert.equal(getTheme(), mode)
-  }
+  applySkin('liquid-glass')
+  assert.equal(env.root.dataset.skin, 'liquid-glass')
+  assert.equal(env.root.dataset.theme, 'dark')
+  assert.equal(env.values.get(SKIN_KEY), 'liquid-glass')
+  assert.equal(getTheme(), 'dark')
 
+  applyTheme('light')
+  assert.equal(env.root.dataset.skin, 'liquid-glass')
+  assert.equal(env.root.dataset.theme, 'light')
+  assert.equal(env.values.get(SKIN_KEY), 'liquid-glass')
+  assert.equal(env.values.get(MODE_KEY), 'light')
+  assert.equal(getSkin(), 'liquid-glass')
+})
+
+test('legacy Liquid Glass preference restores as Liquid Glass plus System', (t) => {
+  const env = themeEnvironment({ [MODE_KEY]: 'liquid-glass' })
+  t.after(() => env.restore())
+  assert.equal(getSkin(), 'liquid-glass')
+  assert.equal(getTheme(), 'system')
+  applySkin(getSkin())
+  applyTheme(getTheme())
+  assert.equal(env.root.dataset.skin, 'liquid-glass')
+  assert.equal(env.root.dataset.theme, 'light')
+  assert.equal(env.root.dataset.mode, 'system')
+})
+
+test('System follows operating-system changes live', (t) => {
+  const env = themeEnvironment()
+  t.after(() => env.restore())
   applyTheme('system')
-  assert.deepEqual(env.root.dataset, {})
-  assert.equal(env.values.has(KEY), false)
+  assert.equal(env.root.dataset.theme, 'light')
+  env.media.matches = true
+  for (const listener of env.mediaListeners) listener({ matches: true })
+  assert.equal(env.root.dataset.theme, 'dark')
+  assert.equal(env.root.dataset.mode, 'system')
+})
+
+test('invalid skin falls back to Default and skin changes do not rewrite mode', (t) => {
+  const env = themeEnvironment({ [MODE_KEY]: 'light', [SKIN_KEY]: 'broken' })
+  t.after(() => env.restore())
+  assert.equal(getSkin(), 'default')
+  applySkin('liquid-glass')
+  assert.equal(env.values.get(MODE_KEY), 'light')
+  assert.equal(env.root.dataset.theme, 'light')
 })

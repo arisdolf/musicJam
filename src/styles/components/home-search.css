@@ -12,12 +12,14 @@
 .hs-clear:hover:not(:disabled) { color: var(--ink); }
 
 .hs-results { margin-top: 10px; max-height: min(52dvh, 420px); overflow-y: auto; overscroll-behavior: contain; text-align: left; animation: enter 260ms var(--ease-out) backwards; }
-.topbar-search { position: absolute; top: calc(env(safe-area-inset-top, 0px) + var(--topbar-h) / 2); right: 12px; z-index: 26; width: 44px; margin: 0; transform: translateY(-50%); transition: width 420ms var(--ease-in-out); }
-.topbar-search.is-open { width: calc(100% - 24px); }
-.topbar-has-back .topbar-search.is-open { width: calc(100% - 68px); }
+.topbar-search { position: absolute; top: calc(env(safe-area-inset-top, 0px) + var(--topbar-h) / 2); right: var(--space-4); z-index: 26; width: min(320px, 40vw); margin: 0; transform: translateY(-50%); transition: width 420ms var(--ease-in-out); }
+.topbar-search.is-open { width: calc(100% - 32px); }
+.topbar-has-back .topbar-search.is-open { width: calc(100% - 80px); }
 .topbar-search .hs-bar { width: 100%; margin: 0; transition: border-color var(--dur-fast), box-shadow var(--dur-fast); }
 .topbar-search .hs-bar.open { width: 100%; }
-.topbar-search .hs-results { position: absolute; top: calc(100% + 8px); left: 0; width: min(100%, 640px); margin: 0; border-color: var(--line); border-radius: 14px; background: var(--bg); box-shadow: var(--shadow-pop); }
+.topbar-search .hs-toggle { order: 2; margin-left: auto; }
+.topbar-search .hs-form { order: 1; }
+.topbar-search .hs-results { position: absolute; top: calc(100% + var(--space-2)); left: 0; width: min(100%, 640px); margin: 0; border-color: var(--line); border-radius: 14px; background: var(--bg); box-shadow: var(--shadow-pop); }
 .hs-row .track-text { cursor: pointer; }
 .hs-row.is-busy { opacity: .7; }
 
@@ -29,3 +31,11 @@
 .hs-art.is-playing::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.5); }
 @media (max-width: 480px) { .hs-art { width: 44px; height: 32px; } }
 .hs-more { display: grid; place-items: center; min-height: 44px; color: var(--muted); }
+
+@media (max-width: 767px) {
+  .topbar-search { right: var(--space-4); width: min(320px, 40vw); }
+  .topbar-search.is-open { width: calc(100% - 32px); }
+  .topbar-has-back .topbar-search.is-open { width: calc(100% - 80px); }
+  .topbar-search .hs-bar { height: 40px; }
+  .topbar-search .hs-toggle { width: 38px; height: 38px; }
+}

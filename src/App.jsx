@@ -40,6 +40,34 @@ const RecentRooms = lazyRoute(() => import('./pages/RecentRooms'))
 const Settings = lazyRoute(() => import('./pages/Settings'))
 
 // ── Inner shell (needs AccountContext) ────────────────────────────────────────
+function AmbientBackdrop({ track }) {
+  const art = track?.thumbnail || (track?.id ? `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg` : '')
+  const [layers, setLayers] = useState({ current: art, previous: '' })
+  const [changing, setChanging] = useState(false)
+
+  useEffect(() => {
+    let timer
+    const frame = requestAnimationFrame(() => {
+      setLayers((current) => current.current === art ? current : { current: art, previous: current.current })
+      setChanging(true)
+      timer = setTimeout(() => {
+        setChanging(false)
+        setLayers((current) => ({ ...current, previous: '' }))
+      }, 600)
+    })
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer) }
+  }, [art])
+
+  return <div className="ambient-backdrop" aria-hidden="true">
+    <span className="ambient-blob ambient-blob-one" />
+    <span className="ambient-blob ambient-blob-two" />
+    <span className="ambient-blob ambient-blob-three" />
+    <span className="ambient-blob ambient-blob-four" />
+    {layers.previous && <img className="ambient-art ambient-art-leaving" src={layers.previous} alt="" />}
+    {layers.current && <img className={`ambient-art${changing ? ' ambient-art-entering' : ' ambient-art-current'}`} src={layers.current} alt="" />}
+  </div>
+}
+
 function Shell() {
   const { user, loadingAccount } = useAccount()
   const {
@@ -303,6 +331,8 @@ const renderContent = () => {
 }
 
   return (
+    <>
+    <AmbientBackdrop track={currentTrack} />
     <div className={`app-shell${playbackState.queue.length ? ' has-player' : ''}`}>
       <Sidenav view={view} onNavigate={navigate} />
 
@@ -341,6 +371,7 @@ const renderContent = () => {
       <InviteToasts onJoin={joinRoom} onOpenFriends={openFriends} />
       <AuthModal />
     </div>
+    </>
   )
 }
 

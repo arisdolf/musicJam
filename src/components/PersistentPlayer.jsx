@@ -3,6 +3,7 @@ import { getSyncedLyrics, parseSyncedLyrics } from '../services/lyrics'
 import { usePlayback } from '../features/playback/PlaybackContext'
 import { useAccount } from '../features/account/AccountContext'
 import { rubberBandAtBounds } from '../utils/motion'
+import { readNowPlayingView, saveNowPlayingView } from '../utils/nowPlayingView'
 import AddToPlaylist from './AddToPlaylist'
 import { useDragReorder } from '../hooks/useDragReorder'
 import { playNext } from '../utils/queue'
@@ -12,8 +13,8 @@ import { useSongSearch } from '../hooks/useSongSearch'
 import ConfirmModal from './ConfirmModal'
 import { LyricsSkeleton, Skeleton, Spinner } from './Skeleton'
 import {
-  ArrowLeft, Check, ChevronDown, Disc3, GripVertical, ListMusic, ListOrdered, LogIn, Mic2, MicOff, Minus, MoreVertical,
-  Pause, Play, Plus, Repeat1, Search, Shuffle, SkipBack, SkipForward, Timer, TimerOff, Trash2, ListStart, ListPlus, X
+  ArrowLeft, Check, ChevronDown, Disc3, GripVertical, ListMusic, ListOrdered, LogIn, Maximize2, Mic2, MicOff, Minimize2, Minus, MoreVertical,
+  Pause, Play, Plus, Repeat1, Search, Shuffle, SkipBack, SkipForward, Timer, TimerOff, Trash2, ListStart, ListPlus, Volume2, X
 } from 'lucide-react'
 
 // 1 second of silence. Looping it keeps the phone treating this page as "playing media".
@@ -86,7 +87,7 @@ function readResume() {
 // follow the room's shared position, so someone joining mid-song lands at the same part.
 export default function PersistentPlayer({ playback, onPlaybackChange, onNavigate, onPlayTrack, onQueueTrack, onPlayNext, onQueueEnd, onPlaySong, sync }) {
   const { registerPlayer } = usePlayback()
-  const { user, openAuth } = useAccount()
+  const { user, playlists, openAuth } = useAccount()
   const [ytState, setYtState] = useState(-1)
   const ytStateTimer = useRef(0)
   const [playlistOpen, setPlaylistOpen] = useState(false)
@@ -98,13 +99,18 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
   const [view, setView] = useState('player')        // 'player' | 'queue' | 'search'
   const [closing, setClosing] = useState(false)
   const [searchExiting, setSearchExiting] = useState(false)
-  const [lyricsFull, setLyricsFull] = useState(false)
-  const [showLyrics, setShowLyrics] = useState(readShowLyrics)
+  const [nowPlayingView, setNowPlayingViewState] = useState(readNowPlayingView)
+  const [showLyrics, setShowLyrics] = useState(() => readShowLyrics() || readNowPlayingView() === 'lyrics')
+  const [lyricsRetry, setLyricsRetry] = useState(0)
+  const [lyricsAutoScroll, setLyricsAutoScroll] = useState(true)
+  const [lyricsExpanded, setLyricsExpanded] = useState(false)
+  const [lyricsFontSize, setLyricsFontSize] = useState(28)
   const [menuOpen, setMenuOpen] = useState(false)
   const [lyricsState, setLyricsState] = useState({ key: '', record: null, error: '' })
   const [active, setActive] = useState({ key: '', index: -1 })
   const [offsets, setOffsets] = useState({})
   const [mode, setMode] = useState(readMode)
+  const [volume, setVolume] = useState(100)
   const [modeToast, setModeToast] = useState(null)
   const [menuPage, setMenuPage] = useState('main') // 'main' | 'timer'
   const [sleepEnd, setSleepEnd] = useState(null)   // timestamp (ms) when playback stops, or null
@@ -114,10 +120,15 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
   const silentAudioRef = useRef(null)
   const [clearOpen, setClearOpen] = useState(false)
   const playerRef = useRef(null)
+  const volumeRef = useRef(100)
   const requestedVideoRef = useRef(null)
   const hasPlayedRef = useRef(false)
   const lyricLineRefs = useRef([])
   const lyricsListRef = useRef(null)
+  const lyricsManualTimerRef = useRef(0)
+  const nowPlayingTabRefs = useRef([])
+  const lyricsScrollPositionsRef = useRef(new Map())
+  const skipLyricsAutoScrollRef = useRef(false)
   const queueTimerRef = useRef(0)
   const closeTimerRef = useRef(0)
   const searchTimerRef = useRef(0)
@@ -145,18 +156,29 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
   const currentTrackThumbnail = currentTrack?.thumbnail
   const art = currentTrackId ? (currentTrackThumbnail || `https://i.ytimg.com/vi/${currentTrackId}/mqdefault.jpg`) : ''
   const lyricsKey = currentTrack ? [currentTrackId, currentTrackLyricsId || '', currentTrackTitle || '', currentTrackArtist || ''].join('|') : ''
-  const lyricsRecord = lyricsState.key === lyricsKey ? lyricsState.record : null
-  const lyricsLoading = Boolean(showLyrics && currentTrack && lyricsState.key !== lyricsKey)
-  const lyricsError = lyricsState.key === lyricsKey ? lyricsState.error : ''
+  const lyricsRequestKey = `${lyricsKey}|${lyricsRetry}`
+  const lyricsRecord = lyricsState.key === lyricsRequestKey ? lyricsState.record : null
+  const lyricsLoading = Boolean(showLyrics && currentTrack && lyricsState.key !== lyricsRequestKey)
+  const lyricsError = lyricsState.key === lyricsRequestKey ? lyricsState.error : ''
   const lyricsRecordId = lyricsRecord ? String(lyricsRecord.id) : ''
   const fullOpen = expanded && Boolean(currentTrack)
-  const lyricsFullOn = showLyrics && lyricsFull
+  const lyricsFullOn = showLyrics && nowPlayingView === 'lyrics'
   const lyricsOpen = fullOpen && view === 'player' && lyricsFullOn
   // With lyrics switched off there are no lines at all, so nothing syncs, scrolls or shows in the mini bar.
   const lyricLines = useMemo(() => parseSyncedLyrics(showLyrics ? lyricsRecord?.syncedLyrics : ''), [showLyrics, lyricsRecord])
   const activeLyricIndex = lyricsRecordId && active.key === lyricsRecordId ? active.index : -1
   const lyricOffset = currentTrackId ? (offsets[currentTrackId] ?? readOffset(currentTrackId)) : 0
   const currentLyricText = showLyrics && activeLyricIndex >= 0 ? lyricLines[activeLyricIndex]?.text : ''
+
+  const selectNowPlayingView = useCallback((next) => {
+    if (next !== 'player' && next !== 'lyrics') return
+    if (next === 'lyrics') {
+      setShowLyrics(true)
+      try { localStorage.setItem(SHOW_LYRICS_KEY, '1') } catch { /* storage is optional */ }
+    }
+    setNowPlayingViewState(next)
+    saveNowPlayingView(next)
+  }, [])
 
   const finishCollapse = useCallback(() => {
     clearTimeout(closeTimerRef.current)
@@ -190,7 +212,7 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
   const toggleLyrics = () => {
     const next = !showLyrics
     setShowLyrics(next)
-    if (!next) setLyricsFull(false)
+    if (!next) selectNowPlayingView('player')
     try { localStorage.setItem(SHOW_LYRICS_KEY, next ? '1' : '0') } catch { /* storage is optional */ }
   }
 
@@ -231,11 +253,36 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
   const pageRef = useRef({ showLyrics, lyricsFullOn })
   useEffect(() => { pageRef.current = { showLyrics, lyricsFullOn } })
 
-  const showPage = (toLyrics) => { setSlideDir(toLyrics ? 'right' : 'left'); setLyricsFull(toLyrics) }
+  const showPage = useCallback((toLyrics) => {
+    setSlideDir(toLyrics ? 'right' : 'left')
+    if (!toLyrics) setLyricsExpanded(false)
+    selectNowPlayingView(toLyrics ? 'lyrics' : 'player')
+  }, [selectNowPlayingView])
+
+  const handleNowPlayingTabKeyDown = (event, index) => {
+    const next = event.key === 'ArrowRight' || event.key === 'ArrowDown'
+      ? (index + 1) % 2
+      : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? (index + 1) % 2 : -1
+    if (next < 0) return
+    event.preventDefault()
+    showPage(next === 1)
+    nowPlayingTabRefs.current[next]?.focus()
+  }
+
+  const pauseLyricsAutoScroll = () => {
+    setLyricsAutoScroll(false)
+    clearTimeout(lyricsManualTimerRef.current)
+    lyricsManualTimerRef.current = setTimeout(() => setLyricsAutoScroll(true), 4000)
+  }
+
+  const resumeLyricsAutoScroll = () => {
+    clearTimeout(lyricsManualTimerRef.current)
+    setLyricsAutoScroll(true)
+  }
 
   const startSwipe = (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return
-    if (!event.currentTarget.contains(event.target) || event.target.closest?.('button, input, a, [role="button"]')) return
+    if (!event.currentTarget.contains(event.target) || event.target.closest?.('button:not(.np-lyric-line), input, a, [role="button"]')) return
     const stage = stageRef.current
     if (!stage) return
     const startX = event.clientX
@@ -245,7 +292,7 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
     // Left is only allowed from the cover (to lyrics), right only from lyrics (back to cover).
     const canGo = (delta) => {
       const page = pageRef.current
-      return delta < 0 ? page.showLyrics && !page.lyricsFullOn : page.lyricsFullOn
+      return delta < 0 ? !page.lyricsFullOn : page.lyricsFullOn
     }
     const move = (e) => {
       dx = e.clientX - startX
@@ -509,6 +556,11 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
     onPlaybackChange((state) => state, { position: seconds })
   }, [onPlaybackChange])
 
+  const seekLyricsLine = (seconds) => {
+    try { playerRef.current?.seekTo?.(seconds, true) } catch { /* player not ready */ }
+    seekRoom(seconds)
+  }
+
   // If the browser blocked autoplay, the first click should actually start the video.
   const togglePlay = () => {
     keepAliveRef.current?.play().catch(() => { })
@@ -575,13 +627,19 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
   useEffect(() => {
     if (!fullOpen) return undefined
     const onKey = (event) => {
-      if (event.key !== 'Escape') return
-      if (menuOpen) setMenuOpen(false)
-      else collapse()
+      if (event.key === 'Escape') {
+        if (menuOpen) setMenuOpen(false)
+        else collapse()
+        return
+      }
+      if (event.key.toLowerCase() !== 'l' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
+      if (view !== 'player' || event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return
+      event.preventDefault()
+      showPage(!lyricsFullOn)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [fullOpen, menuOpen, collapse])
+  }, [fullOpen, menuOpen, collapse, view, lyricsFullOn, showPage])
 
   useEffect(() => { changePlayingRef.current = changePlaying })
 
@@ -665,6 +723,7 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
           onReady: () => {
             const player = playerRef.current
             if (cancelled || !player) return
+            player.setVolume?.(volumeRef.current)
             registerPlayer({
               getVideoData: () => player.getVideoData?.(),
               getCurrentTime: () => player.getCurrentTime?.(),
@@ -900,25 +959,25 @@ useEffect(() => {
   useEffect(() => {
     if (!showLyrics || !lyricsKey) return undefined
     const controller = new AbortController()
-    getSyncedLyrics({
-      id: currentTrackId,
-      lyricsId: currentTrackLyricsId,
-      title: currentTrackTitle,
-      artist: currentTrackArtist,
-      duration: currentTrackDuration,
-    }, controller.signal)
-      .then((record) => {
-        if (!controller.signal.aborted) {
-          setLyricsState({ key: lyricsKey, record, error: record ? '' : 'No synced lyrics for this song.' })
-        }
-      })
-      .catch((error) => {
-        if (error.name !== 'AbortError' && !controller.signal.aborted) {
-          setLyricsState({ key: lyricsKey, record: null, error: error.message || 'Could not load synced lyrics.' })
-        }
-      })
-    return () => controller.abort()
-  }, [showLyrics, lyricsKey, currentTrackId, currentTrackLyricsId, currentTrackTitle, currentTrackArtist, currentTrackDuration])
+    const timer = setTimeout(() => {
+      getSyncedLyrics({
+        id: currentTrackId,
+        lyricsId: currentTrackLyricsId,
+        title: currentTrackTitle,
+        artist: currentTrackArtist,
+        duration: currentTrackDuration,
+      }, controller.signal)
+        .then((record) => {
+          if (!controller.signal.aborted) setLyricsState({ key: lyricsRequestKey, record, error: '' })
+        })
+        .catch((error) => {
+          if (error.name !== 'AbortError' && !controller.signal.aborted) {
+            setLyricsState({ key: lyricsRequestKey, record: null, error: 'Lyrics are temporarily unavailable. Please try again.' })
+          }
+        })
+    }, 200)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [showLyrics, lyricsKey, lyricsRequestKey, currentTrackId, currentTrackLyricsId, currentTrackTitle, currentTrackArtist, currentTrackDuration])
 
   // ── Lyric sync ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -950,11 +1009,33 @@ useEffect(() => {
   }, [playerReady, lyricLines, lyricsRecordId, lyricOffset])
 
   useEffect(() => {
+    setLyricsAutoScroll(true)
+    setLyricsExpanded(false)
+    clearTimeout(lyricsManualTimerRef.current)
+  }, [lyricsKey])
+
+  useEffect(() => {
+    const list = lyricsListRef.current
+    if (!lyricsOpen || !list) return
+    const savedPosition = lyricsScrollPositionsRef.current.get(lyricsKey)
+    if (savedPosition !== undefined) {
+      list.scrollTop = savedPosition
+      skipLyricsAutoScrollRef.current = true
+    }
+  }, [lyricsOpen, lyricsKey, lyricsRecordId])
+
+  useEffect(() => {
     const list = lyricsListRef.current
     const line = lyricLineRefs.current[activeLyricIndex]
-    if (!lyricsOpen || !list || !line) return
-    list.scrollTo({ top: line.offsetTop - list.clientHeight / 2 + line.offsetHeight / 2, behavior: 'smooth' })
-  }, [activeLyricIndex, lyricsOpen])
+    if (!lyricsOpen || !lyricsAutoScroll || !list || !line) return
+    if (skipLyricsAutoScrollRef.current) {
+      skipLyricsAutoScrollRef.current = false
+      return
+    }
+    list.scrollTo({ top: Math.max(0, line.offsetTop - list.clientHeight * 0.38), behavior: 'smooth' })
+  }, [activeLyricIndex, lyricsOpen, lyricsAutoScroll])
+
+  useEffect(() => () => clearTimeout(lyricsManualTimerRef.current), [])
 
   useEffect(() => {
     if (!currentTrackId || !('mediaSession' in navigator)) return undefined
@@ -1025,7 +1106,7 @@ useEffect(() => {
 
     {currentTrack && !fullOpen && <div className="mini-player" ref={miniRef} onPointerDown={startMiniSwipe} role="region" aria-label="Music player">
       <button className="mini-open" onClick={() => { if (!swipedRef.current) setExpanded(true) }} aria-label={`Open player. Now playing ${currentTrack.title}`}>
-        <img src={art} alt="" />
+        {art ? <img src={art} alt="" /> : <span className="mini-art-fallback" aria-hidden="true"><Disc3 size={22} /></span>}
         <span className="mini-copy">
           <strong title={currentTrack.title}>{currentTrack.title}</strong>
           <small>{currentLyricText || currentTrack.artist}</small>
@@ -1038,14 +1119,14 @@ useEffect(() => {
   </span>
 </button>
       <button className="icon-btn" onClick={() => playIndex(nextIndex())} disabled={!canNext} aria-label="Next song"><SkipForward size={17} /></button>
+      <button className={`icon-btn mini-lyrics${nowPlayingView === 'lyrics' ? ' active' : ''}`} onClick={() => { setView('player'); showPage(true); setExpanded(true) }} aria-label="Lyrics (L)" title="Lyrics (L)" aria-pressed={nowPlayingView === 'lyrics'}><Mic2 size={18} /></button>
     </div>}
 
     {fullOpen && <div ref={overlayRef} className={`np-overlay${closing ? ' is-closing' : ''}`} role="dialog" aria-modal="true" aria-label="Now playing"
       onMouseDown={(event) => { if (event.target === event.currentTarget) collapse() }}>
-      <section ref={cardRef} className={`np-card${closing ? ' is-closing' : ''}`}>
-        <div className="np-backdrop" style={{ backgroundImage: `url("${art}")` }} aria-hidden="true" />
+      <section ref={cardRef} className={`np-card${closing ? ' is-closing' : ''}`} data-view={view} data-playing={playbackPlaying} data-lyrics-expanded={lyricsExpanded}>
 
-        <header className="np-top" onPointerDown={startDismissSwipe}>
+        <header className="np-top glass" onPointerDown={startDismissSwipe}>
           <button
             className="np-icon"
             onClick={view === 'player' ? collapse : view === 'queue' ? closeQueue : closeSearch}
@@ -1073,7 +1154,7 @@ useEffect(() => {
             exiting={searchExiting}
           />
           : view === 'queue'
-            ? <ul ref={queueDrag.listRef} className={`np-queue-list ${queueExiting ? 'np-panel-out' : 'np-panel-in'}`} onWheel={(event) => rubberBandAtBounds(event.currentTarget, event.deltaY)}>
+            ? <ul ref={queueDrag.listRef} className={`np-queue-list glass ${queueExiting ? 'np-panel-out' : 'np-panel-in'}`} onWheel={(event) => rubberBandAtBounds(event.currentTarget, event.deltaY)}>
               {playbackQueue.map((track, index) => <li
                 className={`${index === playbackCurrent ? 'current' : ''}${queueDrag.dragIndex === index ? ' dragging' : ''}`}
                 key={track.id}
@@ -1094,12 +1175,35 @@ useEffect(() => {
 
               </li>)}
             </ul>
-            : <div className={`np-body${showLyrics ? '' : ' no-lyrics'}`} onPointerDown={(event) => { startSwipe(event); startDismissSwipe(event) }}>
-              <div ref={stageRef} className={`np-stage${lyricsFullOn ? ' is-lyrics' : ''}${slideDir ? ` slide-from-${slideDir}` : ''}`}>
+            : <div className={`np-body glass${showLyrics ? '' : ' no-lyrics'}`} onPointerDown={(event) => { startSwipe(event); startDismissSwipe(event) }}>
+              <div className="np-view-toggle" role="tablist" aria-label="Now playing view" data-active={lyricsFullOn ? 'lyrics' : 'player'}>
+                <button
+                  ref={(element) => { nowPlayingTabRefs.current[0] = element }}
+                  id="np-player-tab" type="button" role="tab" aria-controls="np-view-panel"
+                  aria-selected={!lyricsFullOn} aria-keyshortcuts="L" tabIndex={lyricsFullOn ? -1 : 0}
+                  onClick={() => showPage(false)} onKeyDown={(event) => handleNowPlayingTabKeyDown(event, 0)}
+                ><Disc3 size={18} /> <span>Player</span></button>
+                <button
+                  ref={(element) => { nowPlayingTabRefs.current[1] = element }}
+                  id="np-lyrics-tab" type="button" role="tab" aria-controls="np-view-panel"
+                  aria-selected={lyricsFullOn} aria-keyshortcuts="L" tabIndex={lyricsFullOn ? 0 : -1}
+                  onClick={() => showPage(true)} onKeyDown={(event) => handleNowPlayingTabKeyDown(event, 1)} title="Lyrics (L)"
+                ><Mic2 size={18} /> <span>Lyrics</span></button>
+              </div>
+              <div ref={stageRef} id="np-view-panel" role="tabpanel" aria-labelledby={lyricsFullOn ? 'np-lyrics-tab' : 'np-player-tab'} tabIndex={0} style={lyricsFullOn ? { '--lyrics-font-size': `${lyricsFontSize}px`, '--lyrics-font-size-mobile': `${Math.max(20, lyricsFontSize - 6)}px` } : undefined} className={`np-stage${lyricsFullOn ? ' is-lyrics' : ''}${slideDir ? ` slide-from-${slideDir}` : ''}`}>
                 {lyricsFullOn
                   ? <>
+                    <div className="np-lyrics-track">
+                      {art ? <img src={art} alt="" /> : <span className="np-lyrics-cover-fallback"><Disc3 size={22} /></span>}
+                      <span><strong title={currentTrack.title}>{currentTrack.title}</strong><small>{currentTrack.artist}</small></span>
+                    </div>
                     <div className="np-lyrics-bar">
-                      <span>Synced lyrics</span>
+                      <span>{lyricsRecord?.instrumental ? 'Instrumental' : lyricLines.length ? 'Synced lyrics' : lyricsRecord?.plainLyrics ? "Lyrics aren't synced" : 'Lyrics'}</span>
+                      <div className="np-lyrics-tools">
+                      <div className="np-lyrics-size" role="group" aria-label="Lyrics text size">
+                        <button type="button" onClick={() => setLyricsFontSize((size) => Math.max(20, size - 2))} aria-label="Decrease lyrics text size">A−</button>
+                        <button type="button" onClick={() => setLyricsFontSize((size) => Math.min(38, size + 2))} aria-label="Increase lyrics text size">A+</button>
+                      </div>
                       {lyricLines.length > 0 && <div className="lyric-offset" role="group" aria-label="Adjust lyric timing">
                         <button onClick={() => nudgeOffset(-OFFSET_STEP)} aria-label="Show lyrics earlier" title="Lyrics late? Show them earlier"><Minus size={13} /></button>
                         <span
@@ -1112,18 +1216,32 @@ useEffect(() => {
 
                         <button onClick={() => nudgeOffset(OFFSET_STEP)} aria-label="Show lyrics later" title="Lyrics early? Show them later"><Plus size={13} /></button>
                       </div>}
+                      {!lyricsAutoScroll && lyricLines.length > 0 && <button className="np-lyrics-sync" type="button" onClick={resumeLyricsAutoScroll}>Sync</button>}
+                      <button className="np-lyrics-expand" type="button" onClick={() => setLyricsExpanded((expanded) => !expanded)} aria-label={lyricsExpanded ? 'Return to player layout' : 'Expand lyrics'} aria-expanded={lyricsExpanded} title={lyricsExpanded ? 'Return to player layout' : 'Expand lyrics'}>
+                        {lyricsExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}<span>{lyricsExpanded ? 'Collapse' : 'Expand'}</span>
+                      </button>
+                      </div>
                     </div>
                     {lyricsLoading && <div className="np-lyrics-note"><LyricsSkeleton /></div>}
-                    {!lyricsLoading && lyricsError && <p className="np-lyrics-note">{lyricsError}</p>}
-                    {!lyricsLoading && !lyricsError && <div className="np-lyrics-list" ref={lyricsListRef} onWheel={(event) => rubberBandAtBounds(event.currentTarget, event.deltaY)}>
-                      {lyricLines.map((line, index) => <p
+                    {!lyricsLoading && lyricsError && <div className="np-lyrics-state"><p className="np-lyrics-note">{lyricsError}</p><button className="np-lyrics-retry" type="button" onClick={() => setLyricsRetry((retry) => retry + 1)}>Retry</button></div>}
+                    {!lyricsLoading && !lyricsError && !lyricsRecord && <div className="np-lyrics-state"><p className="np-lyrics-note">No lyrics found for this song</p><button className="np-lyrics-retry" type="button" onClick={() => setLyricsRetry((retry) => retry + 1)}>Retry</button></div>}
+                    {!lyricsLoading && !lyricsError && lyricsRecord?.instrumental && <div className="np-instrumental" aria-live="polite"><div className={`np-instrumental-bars${playbackPlaying ? ' is-playing' : ''}`} aria-hidden="true"><i /><i /><i /><i /><i /></div><strong>Instrumental</strong><span>Enjoy the music.</span></div>}
+                    {!lyricsLoading && !lyricsError && !lyricsRecord?.instrumental && lyricLines.length > 0 && <div className="np-lyrics-list" ref={lyricsListRef} onScroll={(event) => lyricsScrollPositionsRef.current.set(lyricsKey, event.currentTarget.scrollTop)} onPointerDown={pauseLyricsAutoScroll} onKeyDown={(event) => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(event.key)) pauseLyricsAutoScroll() }} onWheel={(event) => { pauseLyricsAutoScroll(); rubberBandAtBounds(event.currentTarget, event.deltaY) }} onTouchMove={pauseLyricsAutoScroll}>
+                      {lyricLines.map((line, index) => <button
+                        type="button"
                         key={`${line.time}-${index}`}
                         ref={(element) => { lyricLineRefs.current[index] = element }}
-                        className={index === activeLyricIndex ? 'current' : ''}
-                      >{line.text || '♪'}</p>)}
+                        className={`np-lyric-line${index === activeLyricIndex ? ' current' : index < activeLyricIndex ? ' past' : ' upcoming'}`}
+                        onClick={() => seekLyricsLine(line.time)}
+                        aria-label={`Seek to ${formatTime(line.time)}: ${line.text || 'music'}`}
+                      >{line.text || '♪'}</button>)}
                     </div>}
+                    {!lyricsLoading && !lyricsError && lyricsRecord && !lyricsRecord.instrumental && !lyricLines.length && lyricsRecord.plainLyrics && <div className="np-plain-lyrics-wrap"><p className="np-lyrics-unsynced">Lyrics aren't synced</p><div className="np-plain-lyrics" ref={lyricsListRef} onScroll={(event) => lyricsScrollPositionsRef.current.set(lyricsKey, event.currentTarget.scrollTop)} onPointerDown={pauseLyricsAutoScroll} onWheel={(event) => { pauseLyricsAutoScroll(); rubberBandAtBounds(event.currentTarget, event.deltaY) }} onTouchMove={pauseLyricsAutoScroll}>{lyricsRecord.plainLyrics}</div></div>}
+                    {!lyricsLoading && !lyricsError && lyricsRecord && !lyricsRecord.instrumental && !lyricLines.length && !lyricsRecord.plainLyrics && <div className="np-lyrics-state"><p className="np-lyrics-note">No lyrics found for this song</p><button className="np-lyrics-retry" type="button" onClick={() => setLyricsRetry((retry) => retry + 1)}>Retry</button></div>}
                   </>
-                  : <img key={currentTrackId} className="np-art" src={art} alt="" draggable={false} />}
+                  : art
+                    ? <img key={currentTrackId} className="np-art" src={art} alt="" draggable={false} />
+                    : <div className="np-art np-art-fallback" aria-label="Album artwork unavailable"><Disc3 size={64} /></div>}
               </div>
 
               {showLyrics && <div className="np-pager" role="group" aria-label="Cover or lyrics">
@@ -1131,7 +1249,7 @@ useEffect(() => {
                 <button className={lyricsFullOn ? 'on' : ''} onClick={() => showPage(true)} aria-label="Show lyrics" />
               </div>}
 
-              <div className="np-title-row">
+              <div className={`np-title-row${lyricsFullOn ? ' is-lyrics-view' : ''}`}>
                 <div className="np-title">
                   <strong title={currentTrack.title}>{currentTrack.title}</strong>
                   <small>{currentTrack.artist}</small>
@@ -1155,9 +1273,72 @@ useEffect(() => {
               </div>}
 
               <ProgressBar key={currentTrackId} playerRef={playerRef} fallbackDuration={currentTrackDuration} onSeek={seekRoom} />
+              <label className="np-volume">
+                <Volume2 size={17} aria-hidden="true" />
+                <input
+                  className="np-volume-range"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={volume}
+                  style={{ '--pct': `${volume}%` }}
+                  aria-label="Volume"
+                  onChange={(event) => {
+                    const nextVolume = Number(event.currentTarget.value)
+                    volumeRef.current = nextVolume
+                    setVolume(nextVolume)
+                    if (playerReady) playerRef.current?.setVolume?.(nextVolume)
+                  }}
+                />
+                <div className={`np-visualizer${playbackPlaying ? ' is-playing' : ''}`} aria-hidden="true">
+                  <i /><i /><i /><i /><i />
+                </div>
+              </label>
             </div>}
 
-        <footer className="np-controls">
+        {view === 'player' && <aside className="np-sidebar glass" aria-label="Collections and recommendations">
+          <button className="np-search-pill" type="button" onClick={() => setView('search')}><Search size={17} /> <span>Search songs</span></button>
+          <section className="np-collections">
+            <div className="np-sidebar-heading">
+              <h2>Collections</h2>
+              <button type="button" onClick={() => go('playlists')}>See all</button>
+            </div>
+            {user
+              ? playlists.length > 0
+                ? <div className="np-collection-list">
+                  {playlists.slice(0, 5).map((playlist) => {
+                  const cover = playlist.tracks?.[0]?.thumbnail || (playlist.tracks?.[0]?.id ? `https://i.ytimg.com/vi/${playlist.tracks[0].id}/mqdefault.jpg` : '')
+                  return <button key={playlist.id} className="np-collection-card" type="button" onClick={() => go('playlists')} aria-label={`${playlist.name}, ${playlist.tracks?.length || 0} songs`}>
+                    {cover ? <img src={cover} alt="" /> : <span className="np-collection-empty"><Disc3 size={22} /></span>}
+                    <span>{playlist.name}</span>
+                  </button>
+                  })}
+                </div>
+                : <button className="np-collection-signin" type="button" onClick={() => go('playlists')}>Create a playlist</button>
+              : <button className="np-collection-signin" type="button" onClick={() => { collapse(); openAuth('login') }}>Log in to see your playlists</button>}
+          </section>
+          <section className="np-recommendations">
+            <div className="np-sidebar-heading">
+              <h2>Recommended</h2>
+              <span>Up next</span>
+            </div>
+            <ul className="np-recommended-list">
+              {playbackQueue.slice(playbackCurrent, playbackCurrent + 5).map((track, offset) => {
+                const index = playbackCurrent + offset
+                return <li key={`${track.id}-${index}`} className={index === playbackCurrent ? 'is-current' : ''}>
+                  <button className="np-recommended-track" type="button" onClick={() => playIndex(index)} aria-label={`Play ${track.title} by ${track.artist}`}>
+                    <img src={track.thumbnail || `https://i.ytimg.com/vi/${track.id}/mqdefault.jpg`} alt="" loading="lazy" decoding="async" />
+                    <span><strong>{track.title}</strong><small>{track.artist}</small></span>
+                  </button>
+                  <button className="np-recommended-play" type="button" onClick={() => playIndex(index)} aria-label={`Play ${track.title}`}><Play size={15} fill="currentColor" /></button>
+                </li>
+              })}
+              {playbackQueue.length <= playbackCurrent + 1 && <li className="np-recommendations-empty">Similar tracks will appear here.</li>}
+            </ul>
+          </section>
+        </aside>}
+
+        <footer className="np-controls glass">
           <button
             className={`np-circle${mode !== 'order' ? ' active' : ''}`}
             onClick={cycleMode}
@@ -1312,7 +1493,7 @@ function SongSearch({ queuedIds, onPlay, onQueue, onPlayNext, exiting = false })
     return () => observer.disconnect()
   }, [search.hasMore, search.loadMore, results.length])
 
-  return <div className={`np-search${exiting ? ' is-exiting' : ''}`}>
+  return <div className={`np-search glass${exiting ? ' is-exiting' : ''}`}>
     <div className="np-search-input">
       <input
         ref={inputRef}

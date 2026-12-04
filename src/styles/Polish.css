@@ -199,6 +199,11 @@ button, a, input, [role="button"], [role="checkbox"] { touch-action: manipulatio
 .np-body:not(.no-lyrics) .np-stage:not(.is-lyrics) {
   width: min(100%, clamp(110px, calc(var(--np-h) - 520px), 42dvh));
 }
+@media (max-width: 767px) {
+  .np-body:not(.no-lyrics) .np-stage:not(.is-lyrics) {
+    width: min(100%, 32dvh);
+  }
+}
 
 /* Touch devices keep :hover matched after a tap; reserve hover feedback for hover pointers. */
 @media (hover: none) {
