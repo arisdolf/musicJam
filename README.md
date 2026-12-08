@@ -1,24 +1,21 @@
 # Melojam
 
-Melojam helps you discover music, build a queue around a song’s vibe, and listen together with friends in real time.
+Melojam gives you and your girlfriend one room for synced playback, a shared queue, and saved playlists.
 
 ## Features
 
-- **Music discovery:** Search songs and artists, browse top hits in the Philippines, and get personalized “Just for you” picks from recent listening.
-- **Similar-song queues:** Start a queue from any song and keep the music close to its style and mood.
-- **Shared listening rooms:** Create a room or join with a shareable code. Playback and the queue stay synchronized for everyone in the room.
-- **Queue controls:** Add tracks, play them next, reorder songs, and keep listening after the current queue ends.
-- **Personal library:** Save liked songs and create playlists.
-- **Friends and invites:** Add friends, send room invites, and rejoin recent rooms.
-- **Synced lyrics:** View timestamped lyrics alongside playback when a match is available.
-- **Personal settings:** Choose light, dark, or system theme. Install Melojam as a web app on supported devices.
-- **API quota view:** Check YouTube discovery usage from Settings.
+- Create a room or join with a room code or invite link. Room links do not require an account.
+- Search for songs inside a room. Anyone with the room code can join.
+- Keep playback and the queue in sync. Queue changes come from songs you choose; the queue stops when it ends.
+- Sign in with email/password or Google to save liked songs and playlists.
+- Play a saved playlist locally or in a room. Update, reorder, or delete playlists from your library.
+- View synced lyrics when a match is available. Choose light, dark, or system appearance.
 
 ## Tech stack
 
 - React 19 and Vite
 - Firebase Authentication and Realtime Database
-- YouTube Data API v3 for music discovery and playback
+- YouTube Data API v3 for song search and playback
 - LRCLIB for timestamped lyrics
 
 ## Run locally
@@ -28,7 +25,15 @@ Melojam helps you discover music, build a queue around a song’s vibe, and list
 3. Copy `.env.example` to `.env.local` and add your Firebase web configuration.
 4. Run `npm run dev` and open the local URL Vite prints.
 
-The Vite `/api` proxy currently points to a placeholder deployment URL in `vite.config.js`. Point it at your API deployment, or set `VITE_API_BASE` to an API base URL that serves `/api/youtube`. The deployed API needs `YOUTUBE_API_KEYS` configured server-side.
+The Vite `/api` proxy points to the configured YouTube API deployment. Set `VITE_API_BASE` to an API base URL that serves `/api/youtube`, or update the proxy in `vite.config.js`. The API needs `YOUTUBE_API_KEYS` configured server-side.
+
+## Project notes
+
+- Firebase settings use `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID`.
+- Restrict deployed YouTube keys to the APIs and origins they need.
+- Each connected session uses its own YouTube player. Mobile browsers may require a tap before playback.
+- Local playback state is stored in browser storage. Shared room playback and queues use Firebase Realtime Database.
+- Saved playlists and liked songs are tied to a signed-in account. Existing records remain in Firebase when social pages are removed.
 
 Useful commands:
 
@@ -37,10 +42,3 @@ npm run dev
 npm run build
 npm run lint
 ```
-
-## Project notes
-
-- Firebase settings are read from `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID`.
-- A YouTube Data API v3 key is required for music discovery. Restrict deployed keys to the APIs and origins they need.
-- Each listener uses their own YouTube player. Mobile browsers may require a tap before playback.
-- Local playback and its queue are saved in browser storage. Room playback and queues are shared through Firebase Realtime Database.

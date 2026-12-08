@@ -1,22 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { getSimilarTracks } from '../services/youtube'
 import FeedbackModal from './FeedbackModal'
 import { useAccount } from '../features/account/AccountContext'
 import ConfirmModal from './ConfirmModal'
 import { useDragReorder } from '../hooks/useDragReorder'
-import InviteFriendsModal from './InviteFriendsModal'
 import { useTopbar } from './TopBarContext'
 import LikeButton from './LikeButton'
 import TrackMenu, { DotsMenu } from './TrackMenu'
 import { useSongSearch } from '../hooks/useSongSearch'
 import { PlaylistListSkeleton, TrackSkeletonList, Spinner } from './Skeleton'
-import { Play, Search, Music2, Check, X, Plus, Trash2, GripVertical, ListMusic, ListPlus, ChevronDown, LogOut, UserPlus, Sparkles } from 'lucide-react'
+import { Play, Search, Music2, Check, X, Plus, Trash2, GripVertical, ListMusic, ListPlus, ChevronDown, LogOut, Copy, Link2 } from 'lucide-react'
 
-export default function MusicRoom({ roomCode, room, updateRoom, connection, members, onLeave, onPlayTrack, onPlaySong, onQueueTrack, onPlayTracks, onQueueTracks, onPlayNext }) {
+export default function MusicRoom({ roomCode, room, updateRoom, connection, members, onLeave, onPlayTrack, onQueueTrack, onPlayTracks, onQueueTracks, onPlayNext }) {
   const { user, openAuth, createPlaylist } = useAccount()
   const [playlistsOpen, setPlaylistsOpen] = useState(false)
-  const [seed, setSeed] = useState(null)
-  const [similar, setSimilar] = useState({ seedId: '', tracks: [], loading: false, error: '' })
   const queueIds = room.queue.map((track) => track.id)
   const [query, setQuery] = useState('')
   const [copied, setCopied] = useState(false)
@@ -33,10 +29,6 @@ export default function MusicRoom({ roomCode, room, updateRoom, connection, memb
   const { hasMore: searchHasMore, loadMore: loadMoreSearch, tracks: searchTracks } = search
   const searchEnd = useRef(null)
   const searchBox = useRef(null)
-  const [inviteOpen, setInviteOpen] = useState(false)
-  const autoAdded = useRef(new Set())                 // songs we already auto-queued suggestions for
-  const latest = useRef({ queue: room.queue, onQueueTracks })
-  useEffect(() => { latest.current = { queue: room.queue, onQueueTracks } })
 
   useEffect(() => {
     const root = searchBox.current
@@ -49,40 +41,6 @@ export default function MusicRoom({ roomCode, room, updateRoom, connection, memb
     observer.observe(node)
     return () => observer.disconnect()
   }, [searchHasMore, loadMoreSearch, searchTracks.length])
-
-  useEffect(() => {
-    const only = room.queue.length === 1 ? room.queue[0] : null
-    setSeed((prev) => {
-      if (only) return prev?.id === only.id ? prev : only
-      return prev && room.queue.some((track) => track.id === prev.id) ? prev : null
-    })
-  }, [room.queue])
-
-
-
-  useEffect(() => {
-    if (!seed) return undefined
-    const controller = new AbortController()
-    setSimilar({ seedId: seed.id, tracks: [], loading: true, error: '' })
-    getSimilarTracks(seed, controller.signal)
-      .then((tracks) => {
-        if (controller.signal.aborted) return
-        setSimilar({ seedId: seed.id, tracks, loading: false, error: tracks.length ? '' : 'No similar songs found.' })
-
-        // Auto-add to the queue, but only once per song, and only if that song is still alone in the queue.
-        const { queue, onQueueTracks: addAll } = latest.current
-        if (tracks.length && !autoAdded.current.has(seed.id) && queue.length === 1 && queue[0].id === seed.id) {
-          autoAdded.current.add(seed.id)
-          addAll(tracks)
-        }
-      })
-      .catch((error) => {
-        if (error.name !== 'AbortError' && !controller.signal.aborted) {
-          setSimilar({ seedId: seed.id, tracks: [], loading: false, error: error.message || 'Could not load similar songs.' })
-        }
-      })
-    return () => controller.abort()
-  }, [seed])
 
   const moveTrack = (from, to) => updateRoom((state) => {
     if (from < 0 || to < 0 || from >= state.queue.length || to >= state.queue.length || from === to) return state
@@ -102,9 +60,14 @@ export default function MusicRoom({ roomCode, room, updateRoom, connection, memb
   })
 
 
-  const shareCode = async () => {
-    try { await navigator.clipboard.writeText(roomCode); setCopied(true); setTimeout(() => setCopied(false), 1600) }
-    catch { setFeedback(`Copy this room code to share it: ${roomCode}`) }
+  const copyRoom = async (kind) => {
+    const link = new URL(window.location.href)
+    link.searchParams.set('room', roomCode)
+    try {
+      await navigator.clipboard.writeText(kind === 'link' ? link.href : roomCode)
+      setCopied(kind)
+      setTimeout(() => setCopied(''), 1600)
+    } catch { setFeedback(`Share room code ${roomCode}, or copy this link: ${link.href}`) }
   }
 
   const saveQueue = async (event) => {
@@ -122,16 +85,28 @@ export default function MusicRoom({ roomCode, room, updateRoom, connection, memb
   }
 
   const status = connection === 'connected' ? 'Live' : connection === 'local' ? 'Offline' : 'Connecting'
+  const signalState = connection !== 'connected'
+    ? connection === 'local' ? 'offline' : 'connecting'
+    : members > 1 ? 'paired' : 'single'
+  const sessionLabel = connection === 'connected'
+    ? `${members} ${members === 1 ? 'session' : 'sessions'} connected`
+    : 'Session count unavailable'
 
   return <main className="page room">
     <div className="room-bar">
-      <button className="btn btn-small btn-leave" onClick={() => setLeaveOpen(true)}><LogOut size={15} /> Leave</button>
-      <button className="btn btn-small btn-primary" onClick={() => setInviteOpen(true)}><UserPlus size={15} /> Invite</button>
+      <div><h1>Room {roomCode}</h1><p>Listening together</p></div>
+      <div className="room-actions">
+        <button className="btn btn-small btn-primary" onClick={() => copyRoom('link')}>
+          {copied === 'link' ? <Check size={15} /> : <Link2 size={15} />}{copied === 'link' ? 'Link copied' : 'Copy invite link'}
+        </button>
+        <button className="btn btn-small btn-leave" onClick={() => setLeaveOpen(true)}><LogOut size={15} /> Leave</button>
+      </div>
     </div>
     <div className="room-meta room-meta-row">
-      <span className={`dot dot-${connection}`} title={status} role="img" aria-label={status} />
-      <span>{members} {members === 1 ? 'listener' : 'listeners'}</span>
-      <button className="chip" onClick={shareCode} title="Copy room code">{copied ? <><Check size={13} /> Copied</> : roomCode}</button>
+      <span className={`room-paired-signal is-${signalState}`} role="img" aria-label={`${status}; ${sessionLabel}`} title={`${status}; ${sessionLabel}`}><i /><i /></span>
+      <span>{status}</span>
+      <span className="room-session-count">{sessionLabel}</span>
+      <button className="chip" onClick={() => copyRoom('code')} title="Copy room code">{copied === 'code' ? <><Check size={13} /> Copied</> : <><Copy size={13} /> {roomCode}</>}</button>
     </div>
     <section className="block">
       <h2><Search size={17} /> Add a song</h2>
@@ -151,7 +126,7 @@ export default function MusicRoom({ roomCode, room, updateRoom, connection, memb
           ? <TrackSkeletonList count={3} actions={2} className="search-skeleton" />
           : <>
             {search.tracks.length > 0 && <div className="room-search-list" role="list" aria-label="Songs">
-              {search.tracks.map((track) => <SongRow key={track.id} track={track} queued={queueIds.includes(track.id)} onPlayTrack={onPlaySong || onPlayTrack} onPlayNext={onPlayNext} onQueueTrack={onQueueTrack} />)}
+              {search.tracks.map((track) => <SongRow key={track.id} track={track} queued={queueIds.includes(track.id)} onPlayTrack={onPlayTrack} onPlayNext={onPlayNext} onQueueTrack={onQueueTrack} />)}
             </div>}
             {!search.tracks.length && !search.error && !search.loadingMore && !search.hasMore && <p className="empty" role="status">No songs found. Try another title or artist.</p>}
             {search.error && <p className="message" role="status">{search.error}</p>}
@@ -159,19 +134,6 @@ export default function MusicRoom({ roomCode, room, updateRoom, connection, memb
           </>}
       </div>}
     </section>
-    {seed && similar.seedId === seed.id && <section className="block">
-      <div className="block-head">
-        <h2><Sparkles size={17} /> Similar vibes</h2>
-        {similar.tracks.length > 0 && <button className="btn btn-small" onClick={() => onQueueTracks(similar.tracks)}><ListPlus size={14} /> Add all</button>}
-      </div>
-      {similar.loading
-        ? <TrackSkeletonList count={3} actions={2} />
-        : similar.error
-          ? <p className="message">{similar.error}</p>
-          : <div className="results similar-results" role="list" aria-label="Similar songs">
-            {similar.tracks.map((track) => <SongRow key={track.id} track={track} queued={queueIds.includes(track.id)} onPlayTrack={onPlayTrack} onPlayNext={onPlayNext} onQueueTrack={onQueueTrack} />)}
-          </div>}
-    </section>}
     <section className="block">
       <button className="block-toggle" onClick={() => setPlaylistsOpen((open) => !open)} aria-expanded={playlistsOpen}>
         <span><ListMusic size={17} /> From your playlists</span>
@@ -234,7 +196,6 @@ export default function MusicRoom({ roomCode, room, updateRoom, connection, memb
         <button className="btn btn-primary btn-block" type="submit" disabled={savingQueue || !playlistName.trim()}>{savingQueue ? 'Saving…' : 'Save playlist'}</button>
       </form>
     </div>}
-    {inviteOpen && <InviteFriendsModal roomCode={roomCode} onClose={() => setInviteOpen(false)} />}
     <FeedbackModal title="Something went wrong" message={feedback} onClose={() => setFeedback('')} />
     {leaveOpen && <ConfirmModal
       title="Are you sure you want to leave?"

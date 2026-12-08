@@ -1,6 +1,4 @@
 import { cleanTrackInfo } from '../utils/cleanTrack'
-import { getTaste } from '../utils/taste'
-import { takeArtistSlot } from '../utils/artistDiversity'
 import { findLyricsForTrack } from './lyrics'
 const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
 const REGION = 'PH'
@@ -14,7 +12,7 @@ const KEY_COUNT = Math.max(KEYS.length, SERVER_KEY_COUNT, 1)
 const QUOTA_REASONS = ['quotaExceeded', 'dailyLimitExceeded', 'RESOURCE_EXHAUSTED']
 
 // ── Quota tracking (local to this browser) ────────────────────────────────────
-export const QUOTA_LIMIT = 10000
+const QUOTA_LIMIT = 10000
 // Song length window. Raise MAX_SONG_SECONDS if you want to allow longer tracks.
 export const MIN_SONG_SECONDS = 90
 export const MAX_SONG_SECONDS = 450 // 7:30
@@ -34,7 +32,6 @@ function readUsage() {
 
 function writeUsage(usage) {
   try { localStorage.setItem(USAGE_KEY, JSON.stringify(usage)) } catch { /* optional */ }
-  window.dispatchEvent(new Event('jamroom:quota'))
 }
 
 function addUsage(index, cost) {
@@ -47,27 +44,6 @@ function markFull(index) {
   const usage = readUsage()
   usage.used[index] = QUOTA_LIMIT
   writeUsage(usage)
-}
-
-export function quotaStatus() {
-  const { used } = readUsage()
-  return Array.from({ length: KEY_COUNT }, (_, i) => ({
-    label: KEYS.length || KEY_COUNT > 1 ? `Key ${i + 1}` : 'Server key',
-    hint: KEYS[i] ? KEYS[i].slice(-4) : '',
-    used: used[i] || 0,
-    remaining: Math.max(0, QUOTA_LIMIT - (used[i] || 0)),
-  }))
-}
-
-export function resetQuota() { writeUsage({ day: pacificDay(), used: {} }) }
-
-// Quota resets at midnight Pacific time.
-export function msUntilReset() {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Los_Angeles', hour12: false, hour: 'numeric', minute: 'numeric', second: 'numeric',
-  }).formatToParts(new Date())
-  const get = (type) => Number(parts.find((p) => p.type === type).value) % 24
-  return (86400 - (get('hour') * 3600 + get('minute') * 60 + get('second'))) * 1000
 }
 
 // First key that still has room and has not failed for this request. If every key looks full locally
@@ -299,171 +275,12 @@ function isAvailableInRegion(details, regionCode) {
   return true
 }
 
-// Finds the best playable YouTube match for one imported song.
-// Costs one search + one videos.list call. Returns null when nothing fits.
-export async function matchSong({ title, artist, duration }, signal) {
-  const q = `${artist} ${title}`.trim()
-  const search = await yt('search', {
-    part: 'snippet', type: 'video', videoCategoryId: '10',
-    videoEmbeddable: 'true', videoSyndicated: 'true', regionCode: REGION,
-    maxResults: '5', order: 'relevance', q,
-  }, signal)
-  const ids = (search.items || []).map((item) => item.id?.videoId).filter(Boolean)
-  if (!ids.length) return null
-
-  const details = await yt('videos', { part: 'snippet,status,contentDetails,statistics', id: ids.join(',') }, signal)
-  const byId = new Map((details.items || []).map((item) => [item.id, item]))
-  const wanted = title.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean)
-
-  let best = null, bestScore = -Infinity
-  ids.forEach((id, index) => {
-    const item = byId.get(id)
-    if (!item || !isPlayable(item, REGION)) return
-    const track = toTrack(item)
-    if (audioScore(item, track.duration) === null) return 
-    const haystack = track.title.toLowerCase()
-    const titleHits = wanted.filter((word) => haystack.includes(word)).length
-    let score = (wanted.length ? titleHits / wanted.length : 0) * 3 - index * 0.3
-    if (duration && track.duration) {
-      const diff = Math.abs(track.duration - duration)
-      score += diff <= 5 ? 3 : diff <= 15 ? 1 : diff > 40 ? -3 : 0
-    }
-    if (score > bestScore) { best = track; bestScore = score }
-  })
-  return bestScore > 0 ? best : null
-}
-
-// ── Similar songs ─────────────────────────────────────────────────────────────
-const LANGUAGES = [
-  [/tagalog|opm|filipino|pinoy|p-?pop|\b(ikaw|ako|kita|sayo|pag-ibig|bakit|ngayon|walang|tayo|puso)\b/i, 'OPM Tagalog'],
-  [/k-?pop|korean/i, 'K-pop'],
-  [/j-?pop|japanese/i, 'J-pop'],
-]
-const MOODS = [
-  [/\b(sad|hugot|heartbreak|broken|cry|iyak|luha|lonely|miss you|sakit|goodbye|paalam)\b/i, 'sad'],
-  [/\b(chill|lofi|lo-fi|relax|calm|acoustic)\b/i, 'chill acoustic'],
-  [/\b(love|romantic|romance|mahal|kilig|serenade)\b/i, 'love'],
-  [/\b(party|dance|upbeat|energetic|hype)\b/i, 'upbeat'],
-]
-const GENRES = [
-  [/\b(r&b|rnb)\b/i, 'R&B'], [/\b(hip[- ]?hop|rap)\b/i, 'hip hop'], [/\brock\b/i, 'rock'],
-  [/\bindie\b/i, 'indie'], [/\bballad\b/i, 'ballad'], [/\b(edm|electronic)\b/i, 'EDM'], [/\bpop\b/i, 'pop'],
-]
-
-
-const BAD_VERSION = /\b(live|cover|remix|slowed|sped up|reverb|karaoke|instrumental|acoustic version|nightcore|8d|mashup|medley|tribute|loop)\b/i
 //eslint-disable-next-line no-misleading-character-class
 const FOREIGN_SCRIPT = /[\u0400-\u04FF\u0590-\u06FF\u0900-\u0DFF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/
 
-// Channels that re-upload other people's songs.
-const SPAM_CHANNEL = /\b(lyrics?|lyric|nation|vibes?|playlist|covers?|mix|radio|hits|songs|chill|best of|compilation|jukebox|karaoke|beats?|nightcore|reupload)\b/i
-// Labels and networks that really publish music (add more as you notice them).
-const LABELS = /\b(star music|star pop|viva (records|music)|gma music|universal records|sony music|warner music|ivory music|offshore music|tarsier records|cornerstone|abs-cbn|mca music|vevo|republic records|atlantic records|columbia records|interscope|capitol records|rca records|island records|hybe|smtown|jyp|yg entertainment)\b/i
 const norm = (text) => String(text || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 
-// True only for auto-generated Topic channels, VEVO, labels, or the artist's own channel.
-function isOfficialSource(track) {
-  const channel = track.channel || track.artist || ''
-  if (/\s-\s*topic$/i.test(channel) || /vevo$/i.test(channel)) return true
-  if (SPAM_CHANNEL.test(channel)) return false
-  if (LABELS.test(channel)) return true
-  // Artist channel: its name appears at the front of the title ("Artist - Song").
-  const name = norm(channel.replace(/\bofficial\b/gi, ''))
-  const head = norm((track.rawTitle || track.title).split(/\s[-–—|]\s/)[0])
-  return name.length >= 3 && head.length >= 3 && (head.includes(name) || name.includes(head))
-}
-
-const pick = (list, text) => list.find(([pattern]) => pattern.test(text))?.[1] || ''
-const titleKey = (title) => title.toLowerCase().replace(/[^a-z0-9]/g, '')
-
-export function getSimilarTracks(seed, signal, { limit = 35, ignoreHistory = false } = {}) {
-  return cached(`similar35|${seed.id}`, async () => {
-    let text = `${seed.title} ${seed.artist}`
-    try {
-      const data = await yt('videos', { part: 'snippet', id: seed.id }, signal)
-      const snippet = data.items?.[0]?.snippet
-      if (snippet) text += ` ${(snippet.tags || []).join(' ')} ${(snippet.description || '').slice(0, 600)}`
-    } catch (error) { if (error.name === 'AbortError') throw error }
-
-    const lang = pick(LANGUAGES, text)
-    const mood = pick(MOODS, text)
-    const genre = pick(GENRES, text)
-    const allowForeign = lang === 'K-pop' || lang === 'J-pop' || FOREIGN_SCRIPT.test(`${seed.title} ${seed.artist}`)
-
-    
-    const vibe = [lang, mood, genre].filter(Boolean)
-    const vibeQuery = vibe.length ? `${vibe.join(' ')} songs` : `${seed.title} ${seed.artist} songs like this`
-
-    const [byArtist, byVibe] = await Promise.all([
-      searchMusic(`${seed.artist} songs`, { signal, limit: 50, order: 'relevance' }),
-      searchMusic(vibeQuery, { signal, limit: 50, order: 'relevance', extra: lang === 'OPM Tagalog' ? { relevanceLanguage: 'tl' } : {} }),
-    ])
-
-    const byViews = (list) => [...list].sort((a, b) => (b.views || 0) - (a.views || 0))
-    const out = []
-    const seen = new Set([seed.id, titleKey(seed.title)])
-    const artistCounts = new Map()
-    const sameArtist = (track) => track.artist.toLowerCase() === seed.artist.toLowerCase()
-    const good = (track, strictness) =>
-  isPopular(track, strictness)
-  && !BAD_VERSION.test(track.title)
-  
-   && (allowForeign || !isForeign(track))
-  && (isOfficialSource(track) || (sameArtist(track) && !SPAM_CHANNEL.test(track.channel || '')))
-    const push = (track) => {
-      if (seen.has(track.id) || seen.has(titleKey(track.title))) return false
-      if (!takeArtistSlot(track, artistCounts)) return false
-      seen.add(track.id); seen.add(titleKey(track.title)); out.push(track)
-      return true
-    }
-
-    // Keep the queue tied to the seed; the homepage chart is a separate feed.
-    for (const strictness of [2, 1]) {
-      if (out.length >= 35) break
-      // [source, max songs from it]
-      const sources = [
-        { list: byViews(byArtist).filter((t) => sameArtist(t) && good(t, strictness)), cap: 4, taken: 0 },
-        { list: byViews(byVibe).filter((t) => good(t, strictness)), cap: 31, taken: 0 },
-      ]
-      let progress = true
-      while (out.length < 70 && progress) {
-        progress = false
-        for (const source of sources) {
-          if (out.length >= 70 || source.taken >= source.cap) continue
-          while (source.list.length) {
-            const track = source.list.shift()
-            if (push(track)) { source.taken++; progress = true; break }
-          }
-        }
-      }
-    }
-
-    if (out.length < 25) {
-      let related = []
-      try {
-        related = await searchMusic(`${seed.title} ${seed.artist} similar songs`, { signal, limit: 50, order: 'relevance' })
-      } catch (error) { if (error.name === 'AbortError') throw error }
-      for (const strictness of [2, 1]) {
-        for (const track of byViews(related)) {
-          if (out.length >= 25) break
-          if (good(track, strictness)) push(track)
-        }
-      }
-    }
-    return out
-  }).then((tracks) => {
-    if (ignoreHistory) return tracks.slice(0, limit)
-    const taste = getTaste()
-    const heardIds = new Set(taste.playedIds)
-    const heardKeys = new Set(taste.playedKeys)
-    return tracks
-      .filter((track) => !heardIds.has(track.id) && !heardKeys.has(`${titleKey(track.title)}|${norm(track.artist)}`))
-      .slice(0, limit)
-  })
-}
-
-
-// ── Paged song search (home search box, infinite scroll) ──────────────────────
+// ── Paged song search (room search box, infinite scroll) ──────────────────────
 // Each page costs ~101 quota units (100 search + 1 details). The details call is what lets us
 // check the category and the length, so only real songs of a sensible length come back.
 export function searchSongsPage(query, pageToken, signal) {
@@ -528,42 +345,5 @@ export function searchSongsPage(query, pageToken, signal) {
       || a.index - b.index,
     )
     return { tracks: pool.map((entry) => entry.track), nextPageToken }
-  })
-}
-
-// 1 quota unit. Adds duration and views so lyrics match the right version.
-export async function getTrackDetails(track, signal) {
-  try {
-    const data = await yt('videos', { part: 'snippet,contentDetails,statistics', id: track.id }, signal)
-    const item = data.items?.[0]
-    return item ? { ...track, ...toTrack(item), thumbnail: track.thumbnail } : track
-  } catch (error) {
-    if (error.name === 'AbortError') throw error
-    return track
-  }
-}
-
-// Top 25 songs in the Philippines right now (YouTube's chart). ~2 quota units, cached 10 min.
-export function getTrending(signal) {
-  return cached('trending|PH|25', async () => {
-    const tracks = []
-    let pageToken = ''
-    for (let page = 0; page < 2 && tracks.length < 25; page++) {
-      const data = await yt('videos', {
-        part: 'snippet,status,contentDetails,statistics',
-        chart: 'mostPopular', videoCategoryId: '10', regionCode: REGION, maxResults: '50',
-        ...(pageToken ? { pageToken } : {}),
-      }, signal)
-      for (const item of data.items || []) {
-        if (!isPlayable(item, REGION)) continue
-        if (NOT_A_SONG.test(item.snippet?.title || '')) continue
-        const track = toTrack(item)
-        if (track.duration < MIN_SONG_SECONDS || track.duration > MAX_SONG_SECONDS) continue
-        tracks.push(track)
-      }
-      pageToken = data.nextPageToken || ''
-      if (!pageToken) break
-    }
-    return tracks.slice(0, 25)
   })
 }

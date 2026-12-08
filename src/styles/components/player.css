@@ -31,9 +31,7 @@
 .np-top { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 6px; touch-action: none; cursor: grab; }
 .np-top::before { content: ""; position: absolute; top: 5px; left: 50%; width: 34px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.28); transform: translateX(-50%); }
 .np-kicker { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: rgba(255,255,255,.7); }
-.np-top-spacer { width: 40px; }
 .np-icon { width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: rgba(255,255,255,.88); }
-.np-icon.small { width: 34px; height: 34px; }
 .np-icon:hover:not(:disabled) { background: rgba(255,255,255,.14); color: #fff; }
 
 .np-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 6px 24px 8px; }
@@ -106,19 +104,6 @@
 .np-queue-track strong { font-size: 13px; }
 .np-queue-track small { color: rgba(255,255,255,.6); font-size: 11px; }
 
-.np-search { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 0; overflow: hidden; }
-@keyframes np-search-back { to { opacity: 0; transform: translateX(22px); } }
-.np-search.is-exiting { animation: np-search-back 180ms var(--ease-in-out) forwards; pointer-events: none; }
-.np-search-input { position: relative; flex: 0 0 auto; }
-.np-search input { padding-right: 48px; background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); color: #fff; }
-.np-search input::placeholder { color: rgba(255,255,255,.55); }
-.np-search input:focus { border-color: var(--player-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--player-accent) 28%, transparent); }
-.np-search-clear { position: absolute; top: 4px; right: 5px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: rgba(255,255,255,.65); }
-.np-search-clear:hover:not(:disabled) { background: rgba(255,255,255,.12); color: #fff; }
-.np-search-clear:disabled { opacity: .3; }
-.np-search .np-queue-list { flex: 1 1 auto; min-height: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
-.np-search-note { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 24px 14px; color: rgba(255,255,255,.65); font-size: 13px; text-align: center; }
-
 /* ── Queue-add flight ── */
 .queue-fly { position: fixed; z-index: 180; display: block; width: 30px; height: 30px; overflow: hidden; border: 2px solid var(--accent); border-radius: 9px; background: var(--bg); box-shadow: 0 6px 22px rgba(0,0,0,.25); pointer-events: none; offset-rotate: 0deg; animation: queue-fly-arc 520ms cubic-bezier(.2,.8,.2,1) both; }
 .queue-fly img { width: 100%; height: 100%; object-fit: cover; }
@@ -148,7 +133,7 @@
 .np-toast { position: absolute; z-index: 4; left: 0; right: 0; bottom: calc(max(22px, env(safe-area-inset-bottom, 22px)) + 84px); width: fit-content; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; background: rgba(24,31,35,.94); border: 1px solid rgba(255,255,255,.14); color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.45); pointer-events: none; animation: np-toast 1600ms var(--ease-in-out) forwards; }
 @media (prefers-reduced-motion: reduce) {
   .np-queue-list.np-panel-in, .np-toast { animation: fade-in 120ms var(--ease-out) both; }
-  .np-overlay.is-closing, .np-card.is-closing, .np-search.is-exiting { animation-duration: 1ms; }
+  .np-overlay.is-closing, .np-card.is-closing { animation-duration: 1ms; }
 }
 
 @keyframes np-slide-from-right { from { opacity: 0; transform: translateX(48px); } }
@@ -178,5 +163,3 @@
 .np-queue-list li.dragging { background: rgba(255,255,255,.18); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
 
 .mini-player { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-
-.np-search-more { display: grid; place-items: center; min-height: 44px; color: rgba(255,255,255,.65); }

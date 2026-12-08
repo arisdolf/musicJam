@@ -1,54 +1,40 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 ## Platform
 
-web
+Web app built with React and Vite. Installable as a PWA.
 
 ## Users
 
-- **Inferred, pending confirmation:** People who want to listen to music together with friends, including remotely. The product supports both joining a room with a shareable code and inviting friends from an account.
+The interface is for the owner and his girlfriend to connect quickly and listen together. A room is still joinable by anyone who has its share code or link.
 
-## Product Purpose
+## Purpose
 
-Melojam lets people discover songs, build a queue, and listen together in real time in a shared room. **Inferred, pending confirmation:** success means friends can quickly join the same room and enjoy synchronized playback with a shared queue.
+Melojam provides a shared listening room with synchronized playback and a queue. Accounts keep personal playlists and liked songs available between sessions.
 
-## Positioning
+## Main surfaces
 
-- **Inferred, pending confirmation:** The product centers group listening on shareable room codes and synchronized playback, with each listener playing YouTube videos in their own player. Friends, invitations, search, and playlists support that shared session.
+- **Connect:** Create a room or join with a 4-to-8-character alphanumeric code or invite link. Room access does not require sign-in.
+- **Room:** Search for songs, copy a room code or link, manage the shared queue, and play saved playlists together. The queue advances only through selected tracks and stops when it ends.
+- **Playlists:** Sign in with email/password or Google to create, edit, reorder, delete, and play personal playlists and liked songs.
+- **Account:** Choose light, dark, or system appearance; edit profile details; change password; sign out; or delete the account.
 
-## Operating Context
+## Product constraints
 
-- Listeners can create a room or join with an alphanumeric code containing 4 to 8 characters, or with an invite link.
-- Anyone who has a room code can join; the code is intentionally shareable.
-- Room members share playback state and a queue. Each listener has their own YouTube player.
-- Users can search for songs, explore trending music in the Philippines, save playlists and liked songs, and invite friends.
-- Local playback and its queue are available outside a room; recent room codes and local playback state are stored in browser storage.
+- Anyone with a room code can join. There is no two-person cap or verified couple identity.
+- Room presence uses the existing count of connected client sessions. It does not identify people.
+- Song search and playback use YouTube. Search results are filtered to playable music with matching timestamped lyrics from LRCLIB where available.
+- Internal YouTube quota limits remain; the interface shows search errors without a quota page.
+- Local playback and its queue remain available outside a room. Room state uses Firebase Realtime Database.
+- Removing social and recent-room surfaces does not delete account, playlist, friend, room, or browser-stored records.
 
-## Capabilities and Constraints
+## Brand
 
-- The product is a web app built with React and Vite. It is installable as a PWA and supports light, dark, and system themes.
-- Music search and playback use YouTube. Song search is filtered to videos with matching timestamped lyrics from LRCLIB; trending songs are sourced from YouTube's Philippines chart.
-- YouTube API quota limits affect discovery and search. The app has a quota status view.
-- Mobile browsers may require a user tap before playback because of autoplay restrictions.
-- Accounts support email/password and Google sign-in. Friends, room invitations, liked songs, and saved playlists require an account.
-- **Architecture needs confirmation:** the current client uses Firebase Authentication and Realtime Database, while the README describes a Node.js API, WebSocket server, and PostgreSQL persistence. Treat deployed data ownership and migration behavior as undecided until the implementation and documentation are reconciled.
-- **Migration constraint:** the README says browser-only accounts and playlists are not migrated automatically; users must export or recreate anything important before switching.
+Product name: **Melojam**. Avoid public-growth messaging, user-count claims, social discovery, and unverified availability promises.
 
-## Brand Commitments
+## Design principles
 
-- Current product name: **Melojam** (confirmed by the user; older Jamroom labels in the repository are not the current name).
-
-## Evidence on Hand
-
-- Working interface and product copy in `src/`, including room creation/joining, synchronized playback, search, playlists, friends, settings, and quota status.
-- Product description and setup/deployment notes in `README.md`; some data architecture details conflict with current client code and are called out above.
-- PWA name and installation metadata in `public/manifest.webmanifest`.
-- Do not invent testimonials, user counts, licensing or catalog claims, or service availability guarantees; none are established in the repository.
-
-## Product Principles
-
-- **Inferred:** Make joining a shared listening session straightforward through a room code or invite.
-- **Inferred:** Treat room playback and the queue as shared state that listeners can shape together.
-- **Inferred:** Keep discovery, playback, and saved music connected so a listening session can continue across rooms and personal queues.
+- Get create/join actions onto the first screen.
+- Make room links easy to share and the playlist library easy to reach.
+- Keep account-backed personal music separate from room access.
+- Describe session presence without implying verified identities.

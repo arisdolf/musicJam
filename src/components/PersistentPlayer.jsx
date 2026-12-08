@@ -8,12 +8,11 @@ import { useDragReorder } from '../hooks/useDragReorder'
 import { playNext } from '../utils/queue'
 import LikeButton from './LikeButton'
 import TrackMenu from './TrackMenu'
-import { useSongSearch } from '../hooks/useSongSearch'
 import ConfirmModal from './ConfirmModal'
-import { LyricsSkeleton, Skeleton, Spinner } from './Skeleton'
+import { LyricsSkeleton, Spinner } from './Skeleton'
 import {
   ArrowLeft, Check, ChevronDown, Disc3, GripVertical, ListMusic, ListOrdered, LogIn, Mic2, MicOff, Minus, MoreVertical,
-  Pause, Play, Plus, Repeat1, Search, Shuffle, SkipBack, SkipForward, Timer, TimerOff, Trash2, ListStart, ListPlus, X
+  Pause, Play, Plus, Repeat1, Shuffle, SkipBack, SkipForward, Timer, TimerOff, Trash2, ListPlus, X
 } from 'lucide-react'
 
 // 1 second of silence. Looping it keeps the phone treating this page as "playing media".
@@ -84,7 +83,7 @@ function readResume() {
 
 // `sync` is { now() } while a room drives playback (null for local listening). It makes the player
 // follow the room's shared position, so someone joining mid-song lands at the same part.
-export default function PersistentPlayer({ playback, onPlaybackChange, onNavigate, onPlayTrack, onQueueTrack, onPlayNext, onQueueEnd, onPlaySong, sync }) {
+export default function PersistentPlayer({ playback, onPlaybackChange, onNavigate, sync }) {
   const { registerPlayer } = usePlayback()
   const { user, openAuth } = useAccount()
   const [ytState, setYtState] = useState(-1)
@@ -95,9 +94,8 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
   const keepAliveRef = useRef(null)
   const [playerReady, setPlayerReady] = useState(false)
   const [expanded, setExpanded] = useState(false)
-  const [view, setView] = useState('player')        // 'player' | 'queue' | 'search'
+  const [view, setView] = useState('player')        // 'player' | 'queue'
   const [closing, setClosing] = useState(false)
-  const [searchExiting, setSearchExiting] = useState(false)
   const [lyricsFull, setLyricsFull] = useState(false)
   const [showLyrics, setShowLyrics] = useState(readShowLyrics)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -120,14 +118,13 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
   const lyricsListRef = useRef(null)
   const queueTimerRef = useRef(0)
   const closeTimerRef = useRef(0)
-  const searchTimerRef = useRef(0)
   const closingRef = useRef(false)
   const stageRef = useRef(null)
   const overlayRef = useRef(null)
   const cardRef = useRef(null)
   const changePlayingRef = useRef(null)
   const [slideDir, setSlideDir] = useState(null) // which side the next page slides in from
-  const callbacksRef = useRef({ playback, onPlaybackChange, onQueueEnd, sync, mode })
+  const callbacksRef = useRef({ playback, onPlaybackChange, sync, mode })
 
   const playbackQueue = playback.queue
   const playbackCurrent = playback.current
@@ -177,15 +174,6 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
     setPlaylistOpen(false)
     closeTimerRef.current = setTimeout(finishCollapse, 220)
   }, [finishCollapse])
-
-  const closeSearch = useCallback(() => {
-    setSearchExiting(true)
-    clearTimeout(searchTimerRef.current)
-    searchTimerRef.current = setTimeout(() => {
-      setView('player')
-      setSearchExiting(false)
-    }, 180)
-  }, [])
 
   const toggleLyrics = () => {
     const next = !showLyrics
@@ -284,7 +272,7 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
 
   const startDismissSwipe = (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return
-    if (event.target.closest?.('button, input, a, [role="button"], .np-lyrics-list, .np-search, .np-queue-list, .np-drag-handle')) return
+    if (event.target.closest?.('button, input, a, [role="button"], .np-lyrics-list, .np-queue-list, .np-drag-handle')) return
     const card = cardRef.current
     const overlay = overlayRef.current
     if (!card || !overlay) return
@@ -570,7 +558,7 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
 
   const go = (id) => { onNavigate?.(id); collapse() }
 
-  useEffect(() => { callbacksRef.current = { playback, onPlaybackChange, onQueueEnd, sync, mode } }, [playback, onPlaybackChange, onQueueEnd, sync, mode])
+  useEffect(() => { callbacksRef.current = { playback, onPlaybackChange, sync, mode } }, [playback, onPlaybackChange, sync, mode])
 
   useEffect(() => {
     if (!fullOpen) return undefined
@@ -610,7 +598,6 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
   useEffect(() => () => {
     clearTimeout(queueTimerRef.current)
     clearTimeout(closeTimerRef.current)
-    clearTimeout(searchTimerRef.current)
     clearTimeout(ytStateTimer.current)
   }, [])
 
@@ -716,11 +703,6 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
                   return { ...state, current: next, playing: true }
                 }, queue.length < 2 ? { position: 0 } : undefined)
               } else {
-                // Check outside the updater whether this is the last track, so we can call
-                // onQueueEnd as a plain side-effect (not inside a state-setter).
-                const isLast = !endedId || queue[current]?.id === endedId
-                  ? current >= queue.length - 1
-                  : false
                 latest.onPlaybackChange((state) => {
                   if (endedId && state.queue[state.current]?.id !== endedId) return state
                   if (state.current < state.queue.length - 1) {
@@ -728,7 +710,6 @@ export default function PersistentPlayer({ playback, onPlaybackChange, onNavigat
                   }
                   return { ...state, playing: false }
                 }, current >= queue.length - 1 ? { position: 0 } : undefined)
-                if (isLast) latest.onQueueEnd?.(queue[current] || null)
               }
             }
           },
@@ -1048,12 +1029,12 @@ useEffect(() => {
         <header className="np-top" onPointerDown={startDismissSwipe}>
           <button
             className="np-icon"
-            onClick={view === 'player' ? collapse : view === 'queue' ? closeQueue : closeSearch}
+            onClick={view === 'player' ? collapse : closeQueue}
             aria-label={view === 'player' ? 'Close player' : 'Back to player'}
           >
             {view === 'player' ? <ChevronDown size={22} /> : <ArrowLeft size={20} />}
           </button>
-          <span className="np-kicker">{view === 'queue' ? 'UP NEXT' : view === 'search' ? 'ADD MUSIC' : 'NOW PLAYING'}</span>
+          <span className="np-kicker">{view === 'queue' ? 'UP NEXT' : 'NOW PLAYING'}</span>
           <button
             ref={moreRef}
             className={`np-icon${menuOpen ? ' is-open' : ''}${sleepEnd ? ' has-timer' : ''}`}
@@ -1064,16 +1045,8 @@ useEffect(() => {
           ><MoreVertical size={20} /></button>
         </header>
 
-        {view === 'search'
-          ? <SongSearch
-            queuedIds={playbackQueue.map((track) => track.id)}
-            onPlay={onPlaySong || onPlayTrack}
-            onQueue={onQueueTrack}
-            onPlayNext={onPlayNext}
-            exiting={searchExiting}
-          />
-          : view === 'queue'
-            ? <ul ref={queueDrag.listRef} className={`np-queue-list ${queueExiting ? 'np-panel-out' : 'np-panel-in'}`} onWheel={(event) => rubberBandAtBounds(event.currentTarget, event.deltaY)}>
+        {view === 'queue'
+          ? <ul ref={queueDrag.listRef} className={`np-queue-list ${queueExiting ? 'np-panel-out' : 'np-panel-in'}`} onWheel={(event) => rubberBandAtBounds(event.currentTarget, event.deltaY)}>
               {playbackQueue.map((track, index) => <li
                 className={`${index === playbackCurrent ? 'current' : ''}${queueDrag.dragIndex === index ? ' dragging' : ''}`}
                 key={track.id}
@@ -1190,7 +1163,6 @@ useEffect(() => {
                 {sleepEnd && <button role="menuitem" onClick={cancelSleep}><TimerOff size={16} /> Turn off timer</button>}
               </>
               : <>
-                <button role="menuitem" onClick={() => { setView('search'); setMenuOpen(false) }}><Search size={16} /> Add music</button>
                 <button role="menuitem" onClick={() => { setMenuOpen(false); setPlaylistOpen(true) }}><ListPlus size={16} /> Add to playlist</button>
                 {view === 'queue' && playbackQueue.length > 0 && <button role="menuitem" onClick={() => { setMenuOpen(false); setClearOpen(true) }}><Trash2 size={16} /> Remove all tracks</button>}
                 <button role="menuitem" onClick={() => setMenuPage('timer')}>
@@ -1286,66 +1258,4 @@ function findLyricIndex(lines, currentTime) {
     else high = middle - 1
   }
   return result
-}
-
-function SongSearch({ queuedIds, onPlay, onQueue, onPlayNext, exiting = false }) {
-  const [query, setQuery] = useState('')
-  const inputRef = useRef(null)
-  const listRef = useRef(null)
-  const endRef = useRef(null)
-  const search = useSongSearch(query)
-  const q = search.q
-  const results = search.tracks
-  const searching = search.waiting && !results.length
-  const error = search.waiting ? '' : search.error
-
-  // Load the next page when the bottom of the list scrolls into view.
-  useEffect(() => {
-    const root = listRef.current
-    const node = endRef.current
-    if (!root || !node || !search.hasMore) return undefined
-    const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) search.loadMore() },
-      { root, rootMargin: '0px 0px 160px 0px' },
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [search.hasMore, search.loadMore, results.length])
-
-  return <div className={`np-search${exiting ? ' is-exiting' : ''}`}>
-    <div className="np-search-input">
-      <input
-        ref={inputRef}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search songs or artists"
-        aria-label="Search songs or artists"
-        autoFocus
-      />
-      <button type="button" className="np-search-clear" onClick={() => { setQuery(''); inputRef.current?.focus() }} disabled={!query} aria-label="Clear song search"><X size={17} /></button>
-    </div>
-    <ul ref={listRef} className="np-queue-list" onWheel={(event) => rubberBandAtBounds(event.currentTarget, event.deltaY)}>
-      {!q && <li className="np-search-note">Type a song or artist to add it.</li>}
-      {searching && Array.from({ length: 3 }, (_, index) => <li className="np-search-loading" key={`search-skeleton-${index}`} aria-hidden="true">
-        <Skeleton className="np-search-cover" />
-        <span className="np-search-copy"><Skeleton /><Skeleton /></span>
-        <span className="np-search-actions"><Skeleton className="np-search-action" /><Skeleton className="np-search-action" /></span>
-      </li>)}
-      {!searching && error && !results.length && <li className="np-search-note">{error}</li>}
-      {results.map((track) => {
-        const queued = queuedIds.includes(track.id)
-        return <li key={track.id}>
-          <button className="np-queue-track" onClick={() => onPlay?.(track)}>
-            <img src={track.thumbnail} alt="" loading="lazy" decoding="async" />
-            <span><strong>{track.title}</strong><small>{track.artist}</small></span>
-          </button>
-          <button className="np-icon small" onClick={() => onPlayNext?.(track)} aria-label={`Play ${track.title} next`} title="Play next"><ListStart size={16} /></button>
-          <button className="np-icon small" onClick={(event) => !queued && onQueue?.(track, event.currentTarget)} disabled={queued} aria-label={queued ? `${track.title} is in the queue` : `Add ${track.title} to queue`}>
-            {queued ? <Check size={16} /> : <Plus size={17} />}
-          </button>
-        </li>
-      })}
-      {search.hasMore && <li ref={endRef} className="np-search-more">{search.loadingMore && <Spinner size={20} label="Loading more songs" />}</li>}
-    </ul>
-  </div>
 }

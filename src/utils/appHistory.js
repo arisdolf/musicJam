@@ -1,3 +1,5 @@
+import { normalizeRoomCode } from './roomCode'
+
 const VALID_VIEWS = new Set(['home', 'create', 'playlists', 'recent', 'settings'])
 
 export const APP_HISTORY_KEY = 'melojam'
@@ -5,7 +7,7 @@ export const APP_HISTORY_KEY = 'melojam'
 function normalizeRoute(route) {
   return {
     view: VALID_VIEWS.has(route?.view) ? route.view : 'home',
-    roomCode: typeof route?.roomCode === 'string' ? route.roomCode.trim().toUpperCase() : '',
+    roomCode: normalizeRoomCode(route?.roomCode),
     settingsSection: route?.view === 'settings' ? route.settingsSection || null : null,
     returnTo: route?.returnTo || null,
   }
@@ -15,7 +17,7 @@ export function routeFromHistory(state, search = '') {
   const savedRoute = state?.[APP_HISTORY_KEY]
   if (savedRoute && VALID_VIEWS.has(savedRoute.view)) return normalizeRoute(savedRoute)
 
-  const roomCode = new URLSearchParams(search).get('room')?.trim().toUpperCase() || ''
+  const roomCode = normalizeRoomCode(new URLSearchParams(search).get('room'))
   return normalizeRoute({ view: roomCode ? 'create' : 'home', roomCode })
 }
 

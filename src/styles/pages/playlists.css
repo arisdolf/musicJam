@@ -6,7 +6,6 @@
 .page-icon { width: 46px; height: 46px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 14px; background: var(--accent-soft); color: var(--accent-dark); }
 .playlist-create-form { display: flex; gap: 10px; margin: 0 0 18px; }
 .playlist-create-form input { min-width: 0; }
-.playlist-import-btn { width: 100%; margin: 0 0 18px; border-style: dashed; color: var(--accent-dark); }
 .playlist-search { height: 42px; display: flex; align-items: center; gap: 10px; margin: 16px 0 18px; color: var(--muted); }
 .playlist-search input { min-width: 0; flex: 1; padding-right: 44px; border-radius: 999px; }
 .playlist-search .search-clear { width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center; margin-left: -48px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
@@ -56,8 +55,6 @@
 .playlist-track img { width: 64px; height: 46px; border-radius: 8px; }
 .playlist-track .track-text strong { font-size: 14px; }
 
-.import-progress { height: 6px; margin: 0 0 20px; overflow: hidden; border-radius: 999px; background: var(--surface); }
-.import-progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 200ms var(--ease-out); }
 
 @media (max-width: 480px) {
   .playlist-page { padding: 20px 12px 48px; }

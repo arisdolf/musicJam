@@ -1,6 +1,4 @@
-/* Polish layer. Loaded LAST (after Theme.css). Delete this file to undo everything in it.
-   Applies tips from "10 Niche Design Hacks" and "20 Principles of UX & Animation".
-   Each section says which tip it is. */
+/* Final visual overrides. Core theme tokens live in tokens.css. */
 
 /* ── Shared palette aliases ───────────────────────────────────────────────────
    tokens.css owns the light and dark palettes; this layer only maps legacy names. */
@@ -41,7 +39,7 @@
 
 /* 8. Dark mode depth: floating surfaces are lighter than the page and get a faint top highlight,
    because shadows barely show on a dark background. In light mode --raised is just --bg. */
-.popover, .modal, .feedback-card, .invite-toast {
+.popover, .modal, .feedback-card {
   background: var(--raised);
   box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-pop);
 }
@@ -74,9 +72,6 @@
 .playlist-card-open { --pad: 10px; padding: var(--pad); grid-template-columns: 68px minmax(0, 1fr) 34px; }
 .playlist-card-open .playlist-cover { border-radius: calc(var(--r) - var(--pad)); }
 
-.invite-toast { --r: 16px; --pad: 10px; border-radius: var(--r); }
-.invite-toast .btn-small { border-radius: calc(var(--r) - var(--pad)); }
-
 /* 5. Match icon weight to the text beside it. Lucide draws every icon at stroke 2, which looks
    too light next to 600-weight labels and too heavy at tiny sizes. */
 .btn svg, h2 svg, .block-toggle svg, .np-menu button svg { stroke-width: 2.25; }
@@ -95,7 +90,7 @@
   100%     { --fade-t: 28px; --fade-b: 0px; }
 }
 @supports (animation-timeline: scroll()) {
-  .popover-list, .np-lyrics-list, .np-queue-list, .dropdown-panel, .similar-results, .modal .friends-list {
+  .popover-list, .np-lyrics-list, .np-queue-list, .dropdown-panel {
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);
     animation: scroll-edge-fade linear both;
@@ -134,7 +129,6 @@ button, a, input, [role="button"], [role="checkbox"] { touch-action: manipulatio
 .modal-close::after { content: ""; position: absolute; inset: -4px; }
 .icon-btn::after, .np-circle::after { content: ""; position: absolute; inset: -4px; }
 .np-icon::after, .mini-play::after { content: ""; position: absolute; inset: -3px; }
-.np-icon.small::after { inset: -5px; }
 .track-play::after { content: ""; position: absolute; inset: -10px -4px; }
 .np-drag-handle::after, .queue-drag-handle::after { content: ""; position: absolute; inset: -4px -6px; }
 .lyric-offset button::after { content: ""; position: absolute; inset: -6px; }
@@ -224,12 +218,10 @@ button, a, input, [role="button"], [role="checkbox"] { touch-action: manipulatio
   .np-menu button:hover { background: none; }
   .sidenav-item:hover:not(.active) { background: none; color: var(--muted); }
   .theme-option:hover:not(.active) { background: var(--bg); color: var(--muted); }
-  .category-chip:hover:not(.active) { background: var(--bg); }
   .chip:hover { background: var(--bg); transform: none; }
   .track-play:hover:not(:disabled) { transform: none; color: var(--muted); }
   .queue-move-btn:hover:not(:disabled) { background: none; color: inherit; }
-  .playlist-search .search-clear:hover:not(:disabled), .room-search-input .search-clear:hover:not(:disabled),
-  .np-search-clear:hover:not(:disabled), .hs-clear:hover:not(:disabled) { background: transparent; color: var(--muted); }
+  .playlist-search .search-clear:hover:not(:disabled), .room-search-input .search-clear:hover:not(:disabled) { background: transparent; color: var(--muted); }
   .playlist-card:hover { border-color: var(--line); box-shadow: none; }
   .playlist-card:hover .playlist-card-play { opacity: 0; transform: translateY(6px) scale(.85); background: var(--accent-soft); color: var(--accent-dark); box-shadow: none; }
   .playlist-card-open:focus-visible .playlist-card-play { opacity: 1; transform: none; }

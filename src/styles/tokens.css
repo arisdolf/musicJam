@@ -1,68 +1,84 @@
-/* Design tokens: color, spacing, type, and motion. Dark mode swaps semantic colors. */
+/* Signal Room palette and shared spacing/type tokens. */
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../../assets/fonts/manrope-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../../assets/fonts/manrope-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 :root {
   color-scheme: light;
 
-  /* Primitive palette */
-  --palette-paper: #f6f1ef;
-  --palette-white: #fffdfc;
-  --palette-ink: #26191f;
-  --palette-muted: #6e5961;
-  --palette-line: #e9d9dc;
-  --palette-berry: #862840;
-  --palette-berry-hover: #742137;
-  --palette-berry-soft: #f4e3e7;
-  --palette-coral: #b95e68;
-  --palette-green: #177457;
-  --palette-green-soft: #e1f1e9;
+  --palette-paper: #f4f0e5;
+  --palette-white: #fbfaf5;
+  --palette-ink: #202544;
+  --palette-muted: #596079;
+  --palette-line: #d8d8df;
+  --palette-cobalt: #25337c;
+  --palette-cobalt-hover: #1f2b70;
+  --palette-cobalt-soft: #e5e8f7;
+  --palette-coral: #a44736;
+  --palette-lime: #ddee6a;
+  --palette-green: #40530c;
+  --palette-green-soft: #edf1d4;
   --palette-amber: #78560a;
   --palette-amber-soft: #fbf1d5;
-  --palette-danger: #b84b34;
-  --palette-danger-soft: #fff3ee;
-  --palette-night: #100d14;
-  --palette-night-surface: #19151e;
-  --palette-night-card: #1d1822;
-  --palette-night-raised: #2a2330;
-  --palette-night-field: #211b26;
-  --palette-night-hover: #302634;
-  --palette-night-ink: #f7f1f4;
-  --palette-night-muted: #c1b3bb;
-  --palette-night-line: rgb(255 255 255 / 10%);
+  --palette-danger: #a34432;
+  --palette-danger-soft: #f8e8e0;
 
-  /* Semantic tokens */
+  --palette-night: #131729;
+  --palette-night-surface: #1b2036;
+  --palette-night-card: #202741;
+  --palette-night-raised: #29324e;
+  --palette-night-field: #1b2036;
+  --palette-night-hover: #303a59;
+  --palette-night-ink: #f6f4eb;
+  --palette-night-muted: #c0c5dc;
+  --palette-night-line: rgb(239 241 255 / 15%);
+
   --color-background: var(--palette-paper);
-  --color-surface: #fdf8f6;
+  --color-surface: #ecebf4;
   --color-card: var(--palette-white);
   --color-raised: var(--palette-white);
-  --color-field: #fff;
-  --color-rail: #fcf7f5;
-  --color-hover: #f2e5e7;
+  --color-field: #fdfcf8;
+  --color-rail: var(--palette-cobalt);
+  --color-hover: #e4e6f3;
   --color-foreground: var(--palette-ink);
   --color-muted-foreground: var(--palette-muted);
   --color-border: var(--palette-line);
-  --color-border-strong: #d9c3c8;
-  --color-primary: var(--palette-berry);
-  --color-primary-hover: var(--palette-berry-hover);
-  --color-primary-strong: #702036;
-  --color-primary-soft: var(--palette-berry-soft);
+  --color-border-strong: #bfc2d1;
+  --color-primary: var(--palette-cobalt);
+  --color-primary-hover: var(--palette-cobalt-hover);
+  --color-primary-strong: #1e2a6b;
+  --color-primary-soft: var(--palette-cobalt-soft);
   --color-accent: var(--palette-coral);
   --color-success: var(--palette-green);
   --color-success-soft: var(--palette-green-soft);
   --color-warning: var(--palette-amber);
   --color-warning-soft: var(--palette-amber-soft);
   --color-destructive: var(--palette-danger);
-  --color-destructive-hover: #983620;
+  --color-destructive-hover: #843727;
   --color-destructive-soft: var(--palette-danger-soft);
-  --color-destructive-border: #e4b6a8;
+  --color-destructive-border: #e0b5a8;
   --color-destructive-foreground: #fff;
-  --color-scrim: rgb(22 10 16 / 58%);
-  --color-focus: #9d314a;
+  --color-scrim: rgb(16 21 42 / 62%);
+  --color-focus: var(--palette-coral);
   --color-edge-light: transparent;
   --color-stage: 1;
-  --brand-gradient: linear-gradient(135deg, #7c2037, #ad304c);
-  --shadow-accent: 0 8px 26px rgb(134 40 64 / 22%);
-  --shadow-floating: 0 16px 42px rgb(55 29 39 / 13%);
+  --brand-gradient: var(--palette-cobalt);
+  --shadow-accent: 0 8px 24px rgb(37 51 124 / 16%);
+  --shadow-floating: 0 16px 38px rgb(32 37 68 / 12%);
 
-  /* Legacy names keep existing component styles on the shared semantic system. */
+  /* Existing components use these names; keep them mapped to the semantic palette. */
   --bg: var(--color-background);
   --surface: var(--color-surface);
   --raised: var(--color-raised);
@@ -96,27 +112,25 @@
   --stage: var(--color-stage);
   --edge-light: var(--color-edge-light);
 
-  /* Banner and player component tokens */
-  --color-banner-start: #642037;
-  --color-banner-end: #170d13;
+  --color-banner-start: #25337c;
+  --color-banner-end: #20294f;
   --color-banner-foreground: #fff;
-  --color-banner-muted: #f5d8de;
-  --color-banner-line: rgb(255 255 255 / 15%);
-  --color-record-base: #160d10;
-  --color-record-ridge: #29151b;
-  --player-bg: #0b0910;
-  --player-ink: #fff8fa;
-  --player-muted: rgb(255 248 250 / 66%);
-  --player-accent: #f07b91;
-  --player-accent-soft: #ffe5e9;
-  --player-press-ink: var(--color-primary);
-  --player-foreground-on-accent: #26121a;
-  --player-track: rgb(255 255 255 / 23%);
-  --player-control-bg: rgb(255 255 255 / 16%);
-  --player-menu-bg: rgb(31 23 33 / 97%);
-  --player-overlay: rgb(8 4 10 / 76%);
+  --color-banner-muted: #e1e5ff;
+  --color-banner-line: rgb(255 255 255 / 18%);
+  --color-record-base: #20294f;
+  --color-record-ridge: #394678;
+  --player-bg: #20294f;
+  --player-ink: #fffdf5;
+  --player-muted: rgb(255 253 245 / 72%);
+  --player-accent: var(--palette-lime);
+  --player-accent-soft: #eaf2a8;
+  --player-press-ink: var(--palette-cobalt);
+  --player-foreground-on-accent: #202544;
+  --player-track: rgb(255 255 255 / 28%);
+  --player-control-bg: rgb(255 255 255 / 14%);
+  --player-menu-bg: #20294f;
+  --player-overlay: rgb(9 12 28 / 76%);
 
-  /* Component geometry and spacing */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -127,29 +141,28 @@
   --space-component: var(--space-4);
   --space-section: var(--space-8);
   --radius: 12px;
-  --card-radius: 16px;
-  --cover-radius: 13px;
+  --card-radius: 18px;
+  --cover-radius: 12px;
   --home-card-width: 164px;
   --home-card-gap: 16px;
-  --topbar-h: 56px;
-  --nav-h: 60px;
+  --topbar-h: 64px;
+  --nav-h: 64px;
   --bottom-space: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
   --button-primary-background: var(--color-primary);
   --button-primary-foreground: #fff;
   --card-background: var(--color-card);
   --card-foreground: var(--color-foreground);
 
-  /* Typography and motion */
-  --font-body: "DM Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Sora", "DM Sans", Inter, system-ui, sans-serif;
+  --font-body: "Manrope", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Manrope", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --ease-in: cubic-bezier(.55, 0, 1, .45);
   --ease-in-out: cubic-bezier(.4, 0, .2, 1);
-  --spring: cubic-bezier(.2, .82, .2, 1); /* legacy token name; confident deceleration without overshoot */
+  --spring: cubic-bezier(.2, .82, .2, 1);
   --dur-fast: 150ms;
-  --dur: 260ms;
+  --dur: 240ms;
   --shift: 12px;
-  --pop: .96;
+  --pop: .98;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -160,33 +173,32 @@
     --color-card: var(--palette-night-card);
     --color-raised: var(--palette-night-raised);
     --color-field: var(--palette-night-field);
-    --color-rail: #151119;
+    --color-rail: #1b255a;
     --color-hover: var(--palette-night-hover);
     --color-foreground: var(--palette-night-ink);
     --color-muted-foreground: var(--palette-night-muted);
     --color-border: var(--palette-night-line);
-    --color-border-strong: rgb(255 255 255 / 16%);
-    --color-primary: #b72f49;
-    --color-primary-hover: #c83e58;
-    --color-primary-strong: #f19aa7;
-    --color-primary-soft: #351d27;
-    --color-accent: #ee9b7f;
-    --color-success: #63d4a3;
-    --color-success-soft: #1d382e;
-    --color-warning: #f0c66d;
-    --color-warning-soft: #352d1c;
-    --color-destructive: #f18d75;
-    --color-destructive-hover: #ffab92;
-    --color-destructive-soft: #351d21;
-    --color-destructive-border: #693d3f;
-    --color-destructive-foreground: #34120d;
+    --color-border-strong: rgb(239 241 255 / 24%);
+    --color-primary: #8494ed;
+    --color-primary-hover: #9aa7f4;
+    --color-primary-strong: #cad1ff;
+    --color-primary-soft: #2b3355;
+    --color-accent: #f08b70;
+    --color-success: #d4e78a;
+    --color-success-soft: #35402b;
+    --color-warning: #f2cd77;
+    --color-warning-soft: #3f3623;
+    --color-destructive: #f09a81;
+    --color-destructive-hover: #ffb39e;
+    --color-destructive-soft: #412b32;
+    --color-destructive-border: #704951;
+    --color-destructive-foreground: #30160f;
     --color-scrim: rgb(0 0 0 / 78%);
-    --color-focus: #f19aa7;
-    --color-edge-light: rgb(255 255 255 / 7%);
-    --color-stage: .58;
-    --brand-gradient: linear-gradient(135deg, #922741, #bd3451);
-    --shadow-accent: 0 10px 30px rgb(195 48 76 / 30%);
-    --shadow-floating: 0 0 0 1px rgb(255 255 255 / 5%), 0 20px 48px rgb(0 0 0 / 44%);
+    --color-focus: #f08b70;
+    --brand-gradient: #8494ed;
+    --button-primary-foreground: #171d38;
+    --shadow-accent: 0 8px 24px rgb(0 0 0 / 24%);
+    --shadow-floating: 0 18px 42px rgb(0 0 0 / 34%);
   }
 }
 
@@ -197,100 +209,34 @@
   --color-card: var(--palette-night-card);
   --color-raised: var(--palette-night-raised);
   --color-field: var(--palette-night-field);
-  --color-rail: #151119;
+  --color-rail: #1b255a;
   --color-hover: var(--palette-night-hover);
   --color-foreground: var(--palette-night-ink);
   --color-muted-foreground: var(--palette-night-muted);
   --color-border: var(--palette-night-line);
-  --color-border-strong: rgb(255 255 255 / 16%);
-  --color-primary: #b72f49;
-  --color-primary-hover: #c83e58;
-  --color-primary-strong: #f19aa7;
-  --color-primary-soft: #351d27;
-  --color-accent: #ee9b7f;
-  --color-success: #63d4a3;
-  --color-success-soft: #1d382e;
-  --color-warning: #f0c66d;
-  --color-warning-soft: #352d1c;
-  --color-destructive: #f18d75;
-  --color-destructive-hover: #ffab92;
-  --color-destructive-soft: #351d21;
-  --color-destructive-border: #693d3f;
-  --color-destructive-foreground: #34120d;
+  --color-border-strong: rgb(239 241 255 / 24%);
+  --color-primary: #8494ed;
+  --color-primary-hover: #9aa7f4;
+  --color-primary-strong: #cad1ff;
+  --color-primary-soft: #2b3355;
+  --color-accent: #f08b70;
+  --color-success: #d4e78a;
+  --color-success-soft: #35402b;
+  --color-warning: #f2cd77;
+  --color-warning-soft: #3f3623;
+  --color-destructive: #f09a81;
+  --color-destructive-hover: #ffb39e;
+  --color-destructive-soft: #412b32;
+  --color-destructive-border: #704951;
+  --color-destructive-foreground: #30160f;
   --color-scrim: rgb(0 0 0 / 78%);
-  --color-focus: #f19aa7;
-  --color-edge-light: rgb(255 255 255 / 7%);
-  --color-stage: .58;
-  --brand-gradient: linear-gradient(135deg, #922741, #bd3451);
-  --shadow-accent: 0 10px 30px rgb(195 48 76 / 30%);
-  --shadow-floating: 0 0 0 1px rgb(255 255 255 / 5%), 0 20px 48px rgb(0 0 0 / 44%);
+  --color-focus: #f08b70;
+  --brand-gradient: #8494ed;
+  --button-primary-foreground: #171d38;
+  --shadow-accent: 0 8px 24px rgb(0 0 0 / 24%);
+  --shadow-floating: 0 18px 42px rgb(0 0 0 / 34%);
 }
 
-/* Reduced motion: nothing travels or scales, fades still play. */
-@media (prefers-reduced-motion: reduce) { :root { --shift: 0px; --pop: 1; } }
-
-/* Liquid Glass appearance: violet light, pearl glass, and a deep teal player. */
-:root[data-theme="liquid-glass"] {
-  color-scheme: light;
-  --color-background: #aeb8ce;
-  --color-surface: rgb(245 247 255 / 52%);
-  --color-card: rgb(238 243 253 / 62%);
-  --color-raised: rgb(249 250 255 / 82%);
-  --color-field: rgb(249 251 255 / 86%);
-  --color-rail: rgb(230 235 250 / 72%);
-  --color-hover: rgb(255 255 255 / 78%);
-  --color-foreground: #1a2a43;
-  --color-muted-foreground: #43566e;
-  --color-border: rgb(255 255 255 / 68%);
-  --color-border-strong: rgb(60 77 117 / 28%);
-  --color-primary: #4653b3;
-  --color-primary-hover: #37469f;
-  --color-primary-strong: #2e3f8d;
-  --color-primary-soft: rgb(75 86 178 / 14%);
-  --color-accent: #397e83;
-  --color-success: #14644f;
-  --color-success-soft: rgb(27 126 100 / 13%);
-  --color-warning: #73530b;
-  --color-warning-soft: rgb(190 137 27 / 15%);
-  --color-destructive: #a63f48;
-  --color-destructive-hover: #8e303b;
-  --color-destructive-soft: rgb(166 64 72 / 10%);
-  --color-destructive-border: rgb(166 64 72 / 28%);
-  --color-destructive-foreground: #fff;
-  --color-scrim: rgb(22 30 43 / 52%);
-  --color-focus: #4553b2;
-  --color-edge-light: rgb(255 255 255 / 88%);
-  --color-stage: 1;
-  --brand-gradient: linear-gradient(135deg, #4653b3, #6552a9);
-  --shadow-accent: 0 8px 24px rgb(60 70 161 / 23%);
-  --shadow-floating: 0 16px 38px rgb(31 46 72 / 18%);
-  --color-banner-start: #164756;
-  --color-banner-end: #122637;
-  --color-banner-foreground: #fff;
-  --color-banner-muted: #d5eeee;
-  --color-banner-line: rgb(205 245 245 / 24%);
-  --color-record-base: #142c3b;
-  --color-record-ridge: #24475a;
-  --player-bg: rgb(13 39 52 / 94%);
-  --player-ink: #fffafc;
-  --player-muted: rgb(237 249 250 / 72%);
-  --player-accent: #73d5be;
-  --player-accent-soft: #b8f1df;
-  --player-press-ink: #124f46;
-  --player-foreground-on-accent: #12332f;
-  --player-track: rgb(231 249 251 / 28%);
-  --player-control-bg: rgb(220 242 245 / 15%);
-  --player-menu-bg: rgb(15 39 51 / 96%);
-  --player-overlay: rgb(8 21 34 / 76%);
-  --glass-soft: rgb(237 241 255 / 46%);
-  --glass-card: rgb(238 243 253 / 62%);
-  --glass-raised: rgb(249 250 255 / 82%);
-  --glass-rail: rgb(230 235 250 / 72%);
-  --glass-edge: rgb(255 255 255 / 86%);
-  --glass-blur: 22px;
-  --radius: 14px;
-  --card-radius: 18px;
-  --cover-radius: 14px;
-  --nav-h: 64px;
-  --bottom-space: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 20px);
+@media (prefers-reduced-motion: reduce) {
+  :root { --shift: 0px; --pop: 1; }
 }

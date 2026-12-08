@@ -1,5 +1,5 @@
 const KEY = 'jamroom:theme'
-const MODES = new Set(['light', 'dark', 'liquid-glass'])
+const MODES = new Set(['light', 'dark'])
 
 export const getTheme = () => {
   try { const saved = localStorage.getItem(KEY); return MODES.has(saved) ? saved : 'system' }

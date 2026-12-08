@@ -1,42 +1,21 @@
-// src/components/BottomNav.jsx  — mobile-only bottom navigation bar
-
-import { Home, ListMusic, History, Settings, Headphones } from 'lucide-react'
+import { Headphones, ListMusic, Settings } from 'lucide-react'
 import { useAccount } from '../features/account/AccountContext'
-import { useFriends } from '../features/friends/FriendsContext'
 
-const NAV_GUEST = [
-  { id: 'home',   label: 'Home',     icon: Home },
-  { id: 'create', label: 'Jam Room', icon: Headphones  },
-  { id: 'recent', label: 'Rooms',    icon: History },
-]
-const NAV_AUTH = [
-  { id: 'home',      label: 'Home',      icon: Home },
-  { id: 'create',    label: 'Jam Room',  icon: Headphones},
+const NAV = [
+  { id: 'home', label: 'Connect', icon: Headphones },
   { id: 'playlists', label: 'Playlists', icon: ListMusic },
-  { id: 'recent',    label: 'Rooms',     icon: History },
-  { id: 'settings',  label: 'Settings',  icon: Settings },
+  { id: 'settings', label: 'Account', icon: Settings },
 ]
 
 export default function BottomNav({ view, onNavigate }) {
-  
-  const { user } = useAccount()
-  const { pendingCount } = useFriends()
-  const items = user ? NAV_AUTH : NAV_GUEST
-
-  return (
-    <nav className="bottom-nav" aria-label="Mobile navigation">
-      {items.map(({ id, label, icon: Icon }) => (
-        <button
-          key={id}
-          className={`bottom-nav-item${view === id ? ' active' : ''}`}
-          aria-current={view === id ? 'page' : undefined}
-          onClick={() => onNavigate(id)}
-        >
-          <Icon size={22} />
-          <span>{label}</span>
-           {id === 'settings' && pendingCount > 0 && <span className="nav-badge">{pendingCount}</span>}
-        </button>
-      ))}
-    </nav>
-  )
+  const { user, openAuth } = useAccount()
+  return <nav className="bottom-nav" aria-label="Mobile navigation">
+    {NAV.map(({ id, label, icon: Icon }) => {
+      const active = id === 'home' ? ['home', 'create', 'recent'].includes(view) : view === id
+      return <button key={id} className={`bottom-nav-item${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}
+        onClick={() => id === 'settings' && !user ? openAuth('login') : onNavigate(id)}>
+        <Icon size={21} /><span>{label}</span>
+      </button>
+    })}
+  </nav>
 }

@@ -1,6 +1,6 @@
 /* =============================================================================
    Jamroom stylesheet entry. Order matters: later files win ties.
-   foundation -> layout -> components -> pages -> mobile overrides -> theme -> polish
+   foundations -> layout -> components -> pages -> Signal Room visual system
    ============================================================================= */
 @import './tokens.css';
 @import './motion.css';
@@ -10,7 +10,6 @@
 @import './layout/topbar.css';
 @import './layout/sidenav.css';
 @import './layout/bottom-nav.css';
-@import './layout/mobile.css';
 
 @import './components/logo.css';
 @import './components/buttons.css';
@@ -20,24 +19,15 @@
 @import './components/dots-menu.css';
 @import './components/tracks.css';
 @import './components/player.css';
-@import './components/page-header.css';
 @import './components/empty-state.css';
-@import './components/home-search.css';
 @import './components/skeleton.css';
 @import './components/feedback.css';
 
 @import './pages/home.css';
 @import './pages/room.css';
-@import './pages/explore.css';
 @import './pages/playlists.css';
-@import './pages/recent-rooms.css';
 @import './pages/settings.css';
-@import './pages/quota.css';
-@import './pages/friends.css';
-
-
 
 @import './Dark.css';
-@import './Theme.css';
 @import './Polish.css';
-@import './LiquidGlass.css';
+@import './SignalRoom.css';

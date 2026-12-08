@@ -1,47 +1,39 @@
 import { useAccount } from '../features/account/AccountContext'
-import { useFriends } from '../features/friends/FriendsContext'
-import { Music2, Home, ListMusic, History, Settings, Headphones } from 'lucide-react'
+import { Music2, Headphones, ListMusic, Settings } from 'lucide-react'
 
 const NAV = [
-  { id: 'home',      label: 'Home',         icon: Home },
-  { id: 'create',    label: 'Jam Room',     icon: Headphones  },
-  { id: 'playlists', label: 'Playlists',    icon: ListMusic, authOnly: true },
-  { id: 'recent',    label: 'Recent Rooms', icon: History },
-  { id: 'settings',  label: 'Settings',     icon: Settings,  authOnly: true },
+  { id: 'home', label: 'Connect', icon: Headphones },
+  { id: 'playlists', label: 'Playlists', icon: ListMusic },
+  { id: 'settings', label: 'Account', icon: Settings },
 ]
 
 export default function Sidenav({ view, onNavigate }) {
-  const { user } = useAccount()
-  const { pendingCount } = useFriends()
-  const visibleNav = NAV.filter((n) => !n.authOnly || user)
+  const { user, openAuth } = useAccount()
 
-  return (
-    <nav className="sidenav" aria-label="Main navigation">
-      <div className="sidenav-logo">
-        <span className="logo-mark"><Music2 size={16} strokeWidth={2.4} /></span>
-        <span className="sidenav-logo-text">melojam</span>
+  return <nav className="sidenav" aria-label="Main navigation">
+    <div className="sidenav-logo">
+      <span className="logo-mark"><Music2 size={16} strokeWidth={2.4} /></span>
+      <span className="sidenav-logo-text">melojam</span>
+    </div>
+
+    <ul className="sidenav-nav">
+      {NAV.map(({ id, label, icon: Icon }) => {
+        const active = id === 'home' ? ['home', 'create', 'recent'].includes(view) : view === id
+        return <li key={id}>
+          <button className={`sidenav-item${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}
+            onClick={() => id === 'settings' && !user ? openAuth('login') : onNavigate(id)}>
+            <Icon size={19} /><span>{label}</span>
+          </button>
+        </li>
+      })}
+    </ul>
+
+    <p className="sidenav-note">A room link is all you need to start listening together.</p>
+    {user && <div className="sidenav-footer">
+      <div className="sidenav-user">
+        <div className="sidenav-avatar">{user.name?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase()}</div>
+        <div className="sidenav-user-info"><strong>{user.name || 'Your account'}</strong><small>{user.email}</small></div>
       </div>
-
-      <ul className="sidenav-nav">
-        {visibleNav.map(({ id, label, icon: Icon }) => (
-          <li key={id}>
-            <button className={`sidenav-item${view === id ? ' active' : ''}`} aria-current={view === id ? 'page' : undefined} onClick={() => onNavigate(id)}>
-              <Icon size={19} />
-              <span>{label}</span>
-              {id === 'settings' && pendingCount > 0 && <span className="nav-badge">{pendingCount}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      {user && (
-        <div className="sidenav-footer">
-          <div className="sidenav-user">
-            <div className="sidenav-avatar">{user.name.charAt(0).toUpperCase()}</div>
-            <div className="sidenav-user-info"><strong>{user.name}</strong><small>{user.email}</small></div>
-          </div>
-        </div>
-      )}
-    </nav>
-  )
+    </div>}
+  </nav>
 }

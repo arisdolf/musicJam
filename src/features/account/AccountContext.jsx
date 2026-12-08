@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider,
   browserLocalPersistence, onAuthStateChanged, setPersistence, signOut, updateProfile, EmailAuthProvider, reauthenticateWithCredential,
-  updatePassword, deleteUser,
+  reauthenticateWithPopup, updatePassword, deleteUser,
 } from 'firebase/auth'
 import { ref, onValue, push, set, remove, get, update } from 'firebase/database'
 import { auth, db } from '../../services/firebase'
@@ -21,6 +21,7 @@ const toUser = (u) => u && ({
   name: u.displayName || u.email?.split('@')[0] || 'Listener',
   email: u.email || '',
   hasPassword: u.providerData.some((p) => p.providerId === 'password'),
+  hasGoogle: u.providerData.some((p) => p.providerId === 'google.com'),
 })
 
 const trackNode = (t, position) => ({
@@ -135,7 +136,10 @@ export function AccountProvider({ children }) {
 
     const deleteAccount = useCallback(async (password) => {
     const u = auth.currentUser
-    if (u.providerData.some((p) => p.providerId === 'password')) await reauth(password)
+    const providers = u.providerData.map((provider) => provider.providerId)
+    if (providers.includes('password')) await reauth(password)
+    else if (providers.includes('google.com')) await reauthenticateWithPopup(u, new GoogleAuthProvider())
+    else throw new Error('This sign-in method cannot confirm account deletion here. Sign in again and retry.')
     const name = await get(ref(db, `users/${u.uid}/username`))
     if (name.exists()) await remove(ref(db, `usernames/${name.val()}`))
     await remove(ref(db, `users/${u.uid}`))

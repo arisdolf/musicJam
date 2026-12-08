@@ -22,13 +22,13 @@
 .message { margin: 0; padding: 12px 14px; font-size: 13px; color: var(--muted); }
 
 /* Staggered entrance for freshly loaded lists (not the draggable queue). */
-:is(.results > .track, .popular-track-list > .track, .playlist-track-list > .track, .playlist-card, .category-chip) { animation: enter 380ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
-:is(.results > .track, .popular-track-list > .track, .playlist-track-list > .track, .playlist-card, .category-chip):nth-child(2) { --i: 1; }
-:is(.results > .track, .popular-track-list > .track, .playlist-track-list > .track, .playlist-card, .category-chip):nth-child(3) { --i: 2; }
-:is(.results > .track, .popular-track-list > .track, .playlist-track-list > .track, .playlist-card, .category-chip):nth-child(4) { --i: 3; }
-:is(.results > .track, .popular-track-list > .track, .playlist-track-list > .track, .playlist-card, .category-chip):nth-child(5) { --i: 4; }
-:is(.results > .track, .popular-track-list > .track, .playlist-track-list > .track, .playlist-card, .category-chip):nth-child(6) { --i: 5; }
-:is(.results > .track, .popular-track-list > .track, .playlist-track-list > .track, .playlist-card, .category-chip):nth-child(n+7) { --i: 6; }
+:is(.results > .track, .playlist-track-list > .track, .playlist-card) { animation: enter 380ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
+:is(.results > .track, .playlist-track-list > .track, .playlist-card):nth-child(2) { --i: 1; }
+:is(.results > .track, .playlist-track-list > .track, .playlist-card):nth-child(3) { --i: 2; }
+:is(.results > .track, .playlist-track-list > .track, .playlist-card):nth-child(4) { --i: 3; }
+:is(.results > .track, .playlist-track-list > .track, .playlist-card):nth-child(5) { --i: 4; }
+:is(.results > .track, .playlist-track-list > .track, .playlist-card):nth-child(6) { --i: 5; }
+:is(.results > .track, .playlist-track-list > .track, .playlist-card):nth-child(n+7) { --i: 6; }
 
 /* Queue drag + reorder */
 .queue-track { transition: background var(--dur-fast), opacity var(--dur-fast); }

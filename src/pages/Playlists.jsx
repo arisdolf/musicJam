@@ -1,20 +1,16 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useAccount } from '../features/account/AccountContext'
-import { Heart, Check, Disc3, GripVertical, ListMusic, Music2, Pencil, Play, Plus, Search, Trash2, X, Upload } from 'lucide-react'
-import { Skeleton, Spinner } from '../components/Skeleton'
+import { Heart, Check, Disc3, GripVertical, ListMusic, Music2, Pencil, Play, Plus, Search, Trash2, X } from 'lucide-react'
+import { Skeleton } from '../components/Skeleton'
 import FeedbackModal from '../components/FeedbackModal'
 import ConfirmModal from '../components/ConfirmModal'
 import { layoutTransitionName, withViewTransition } from '../utils/viewTransitions'
-import { parseExportifyCsv } from '../services/importCsv'
-import { matchSong } from '../services/youtube'
 import { useTopbar } from '../components/TopBarContext'
 import { useDragReorder } from '../hooks/useDragReorder'
 import LikeButton from '../components/LikeButton'
 import TrackMenu from '../components/TrackMenu'
 
 export default function Playlists({ currentTrack, onBrowse, onPlayTracks, onQueueTrack }) {
-  const IMPORT_LIMIT = 100 // each song costs ~101 YouTube quota units; the free daily quota is 10,000
-  const QUOTA_REASONS = ['quotaExceeded', 'dailyLimitExceeded', 'RESOURCE_EXHAUSTED']
   const { user, openAuth, playlists, createPlaylist, renamePlaylist, removeFromPlaylist, reorderPlaylistTracks, deletePlaylist } = useAccount()
   const [name, setName] = useState('')
   const [search, setSearch] = useState('')
@@ -24,9 +20,6 @@ export default function Playlists({ currentTrack, onBrowse, onPlayTracks, onQueu
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
-  const [importState, setImportState] = useState(null) // { name, total, done, found, status, note, playlistId }
-  const importAbort = useRef(null)
-  const fileInput = useRef(null)
   const selected = playlists.find((playlist) => playlist.id === selectedId)
   const movePlaylistTrack = async (from, to) => {
     if (!selected || to < 0 || to >= selected.tracks.length || from === to) return
@@ -49,9 +42,9 @@ export default function Playlists({ currentTrack, onBrowse, onPlayTracks, onQueu
       <section className="playlist-empty-state">
         <Disc3 size={34} />
         <h2>Make your own music library</h2>
-        <p className="muted">Sign in to create playlists and save tracks from Home and your rooms.</p>
+        <p className="muted">Sign in to save playlists. Search and add songs inside a room.</p>
         <div className="playlist-guest-actions">
-          <button className="btn" onClick={onBrowse}><Search size={16} /> Find songs</button>
+          <button className="btn" onClick={onBrowse}><Search size={16} /> Connect to a room</button>
           <button className="btn btn-primary" onClick={() => openAuth('signup')}><Music2 size={16} /> Sign up or log in</button>
         </div>
       </section>
@@ -104,74 +97,6 @@ export default function Playlists({ currentTrack, onBrowse, onPlayTracks, onQueu
   const playAt = (index) => {
     if (!selected?.tracks[index]) return
     onPlayTracks(selected.tracks, index)
-  }
-
-
-  const startImport = async (event) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-
-    let songs
-    try { songs = parseExportifyCsv(await file.text()) }
-    catch (err) { setError(err.message || 'Could not read that file.'); return }
-    if (!songs.length) { setError('No songs found in that CSV.'); return }
-
-    const trimmed = songs.length > IMPORT_LIMIT
-    songs = songs.slice(0, IMPORT_LIMIT)
-    const name = file.name.replace(/\.csv$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 60) || 'Imported playlist'
-    const controller = new AbortController()
-    importAbort.current = controller
-    setImportState({ name, total: songs.length, done: 0, found: 0, status: 'running', note: '' })
-
-    const matched = new Array(songs.length).fill(null)
-    let next = 0, done = 0, stopReason = ''
-
-    const worker = async () => {
-      while (!controller.signal.aborted && !stopReason) {
-        const index = next++
-        if (index >= songs.length) return
-        try { matched[index] = await matchSong(songs[index], controller.signal,) }
-        catch (err) {
-          if (err.name === 'AbortError') return
-          if (QUOTA_REASONS.includes(err.reason) || /API key/i.test(err.message)) stopReason = err.message
-        }
-        done++
-        setImportState((state) => state && { ...state, done, found: matched.filter(Boolean).length })
-      }
-    }
-    await Promise.all(Array.from({ length: 3 }, worker))
-
-    if (controller.signal.aborted) { setImportState(null); return }
-
-    const seen = new Set()
-    const tracks = matched.filter((track) => track && !seen.has(track.id) && seen.add(track.id))
-    if (!tracks.length) {
-      setImportState((state) => ({ ...state, status: 'error', note: stopReason || 'No matching songs were found on YouTube.' }))
-      return
-    }
-
-    setImportState((state) => ({ ...state, status: 'saving' }))
-    try {
-      const playlistId = await createPlaylist(name, tracks)
-      const notes = []
-      if (stopReason) notes.push(`${stopReason} Only the songs found before that were imported.`)
-      if (trimmed) notes.push(`Only the first ${IMPORT_LIMIT} songs were imported.`)
-      setImportState((state) => ({ ...state, status: 'done', found: tracks.length, playlistId, note: notes.join(' ') }))
-    } catch (err) {
-      setImportState((state) => ({ ...state, status: 'error', note: err.message || 'Could not save the playlist.' }))
-    }
-  }
-
-  const closeImport = () => {
-    importAbort.current?.abort()
-    setImportState(null)
-  }
-
-  const openImported = () => {
-    const id = importState?.playlistId
-    setImportState(null)
-    if (id) setSelectedId(id)
   }
 
 
@@ -282,16 +207,12 @@ export default function Playlists({ currentTrack, onBrowse, onPlayTracks, onQueu
       <input id="new-playlist-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Give your playlist a name" maxLength={60} />
       <button className="btn btn-primary" type="submit" disabled={!name.trim() || busy}><Plus size={16} /> Create playlist</button>
     </form>
-    <input ref={fileInput} type="file" accept=".csv,text/csv" hidden onChange={startImport} />
-    <button className="btn playlist-import-btn" onClick={() => fileInput.current?.click()} disabled={Boolean(importState)}>
-      <Upload size={16} /> Import your CSV from Exportify
-    </button>
 
     <FeedbackModal title="Playlist update failed" message={error} onClose={() => setError('')} />
     {deleteTarget && <ConfirmModal title={`Delete “${deleteTarget.name}”?`} message="This permanently removes the playlist and its saved songs." busy={busy} onCancel={() => setDeleteTarget(null)} onConfirm={confirmDelete} />}
     {playlists.length > 0 && <label className="playlist-search"><Search size={17} /><span className="sr-only">Search playlists</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your playlists" /><button type="button" className="search-clear" onClick={() => setSearch('')} disabled={!search} aria-label="Clear playlist search"><X size={17} /></button></label>}
     {playlists.length === 0
-      ? <section className="playlist-empty-state"><Disc3 size={34} /><h2>Your library starts here</h2><p className="muted">Create a playlist, then save songs from Home or your rooms.</p><button className="btn btn-text" onClick={onBrowse}><Search size={16} /> Find songs</button></section>
+      ? <section className="playlist-empty-state"><Disc3 size={34} /><h2>Your library starts here</h2><p className="muted">Join a room to search for songs, then save your favorites here.</p><button className="btn btn-text" onClick={onBrowse}><Search size={16} /> Connect to a room</button></section>
       : visiblePlaylists.length === 0
         ? <p className="empty">No playlists match “{search}”.</p>
         : <div className="playlist-grid">
@@ -313,30 +234,6 @@ export default function Playlists({ currentTrack, onBrowse, onPlayTracks, onQueu
             </div>
           </article>)}
         </div>}
-
-    {importState && <div className="feedback-overlay">
-      <section className="feedback-card" role="alertdialog" aria-modal="true" aria-labelledby="import-title">
-        <span className="feedback-icon">
-          {importState.status === 'done' ? <Check size={21} /> : importState.status === 'error' ? <X size={21} /> : <Spinner size={22} thickness={2.5} />}
-        </span>
-        <h2 id="import-title">
-          {importState.status === 'done' ? 'Playlist imported' : importState.status === 'error' ? 'Import failed' : `Importing “${importState.name}”`}
-        </h2>
-        {importState.status === 'running' && <>
-          <p>Finding {importState.total} songs on YouTube… {importState.done} / {importState.total}</p>
-          <div className="import-progress"><span style={{ width: `${(importState.done / importState.total) * 100}%` }} /></div>
-        </>}
-        {importState.status === 'saving' && <p>Saving your playlist…</p>}
-        {importState.status === 'done' && <p>Added {importState.found} of {importState.total} songs to “{importState.name}”.{importState.found < importState.total && ' The rest could not be matched on YouTube.'} {importState.note}</p>}
-        {importState.status === 'error' && <p>{importState.note}</p>}
-        <div className="confirm-actions">
-          {importState.status === 'done'
-            ? <><button className="btn" onClick={() => setImportState(null)}>Close</button><button className="btn btn-primary" onClick={openImported}>Open playlist</button></>
-            : <button className="btn" onClick={closeImport}>{importState.status === 'error' ? 'Close' : 'Cancel'}</button>}
-        </div>
-      </section>
-    </div>}
-
 
   </main>
 }

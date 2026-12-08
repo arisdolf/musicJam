@@ -1,41 +1,15 @@
-/* Dark mode refinement. Legacy component names resolve through tokens.css. */
-:root {
-  --field: var(--color-field);
-  --card: var(--color-card);
-  --hover: var(--color-hover);
-  --line-strong: var(--color-border-strong);
-  --rail: var(--color-rail);
-  --focus: var(--color-focus);
-  --stage: var(--color-stage);
-}
-
-/* ── Rules (use tokens, so they only change dark mode) ── */
-body::before { opacity: var(--stage); }
+/* Token-backed component states used by both explicit and system dark themes. */
 :focus-visible { outline-color: var(--focus); }
-
 input:where(:not([type="checkbox"]):not([type="radio"])) { background: var(--field); border-color: var(--line-strong); }
-
 .btn:where(:not(.btn-primary, .btn-danger, .btn-text, .btn-leave)) { background: var(--field); border-color: var(--line-strong); }
 .btn:where(:not(.btn-primary, .btn-danger, .btn-text, .btn-leave)):hover:not(:disabled) { background: var(--hover); }
-@media (hover: none) {
-  .btn:where(:not(.btn-primary, .btn-danger, .btn-text, .btn-leave)):hover:not(:disabled) { background: var(--field); }
-}
-
-.settings-card:not(.danger-card), .playlist-card, .quota-card, .friends-list,
-.popular-track-list, .results, .room-playlists, .theme-option, .chip { background: var(--card); border-color: var(--line-strong); }
-.theme-option.active { background: var(--accent-soft); }
-
-.topbar-search .hs-results { background: var(--raised); border-color: var(--line-strong); }
-.hs-bar { border-color: var(--line-strong); }
-.sidenav { background: var(--rail); }
-
-/* Menus sit on --raised, so hover must be lighter than --raised (surface was darker) */
 .popover-item:hover:not(:disabled), .dots-item:hover:not(:disabled) { background: var(--hover); }
 .popover-check { background: var(--hover); }
-.popover, .dots-menu, .modal, .feedback-card, .toast, .invite-toast { border-color: var(--line-strong); }
-
+.popover, .dots-menu, .modal, .feedback-card, .toast { border-color: var(--line-strong); }
 .empty-result-card, .playlist-empty-state { border-color: var(--line-strong); }
-
 @media (hover: hover) {
   .track:not(.active):not(.dragging):not(.is-dragging):hover { background: var(--hover); }
+}
+@media (hover: none) {
+  .btn:where(:not(.btn-primary, .btn-danger, .btn-text, .btn-leave)):hover:not(:disabled) { background: var(--field); }
 }

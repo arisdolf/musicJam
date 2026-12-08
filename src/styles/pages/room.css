@@ -29,8 +29,6 @@
 .block-toggle svg.flip { transform: rotate(180deg); }
 .dropdown-panel { margin-top: 8px; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; animation: enter 260ms var(--ease-out) backwards; }
 
-.similar-results { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; }
-
 .room-search-guidance { margin: 4px 2px 0; color: var(--muted); font-size: 13px; }
 .room-search-results { max-height: min(60dvh, 460px); overflow-y: auto; overscroll-behavior: contain; }
 .room-search-list .track { gap: 12px; padding: 10px 12px; }
